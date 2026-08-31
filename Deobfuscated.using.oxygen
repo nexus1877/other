@@ -1,0 +1,2117 @@
+-- This file was generated at https://discord.gg/z2zWKq3je
+local t1 = {
+	value1 = game:GetService("Players"),
+	value2 = game:GetService("RunService"),
+	value3 = game:GetService("TweenService"),
+	value4 = game:GetService("StarterGui"),
+	value5 = game:GetService("Workspace"),
+	value6 = game:GetService("ReplicatedStorage")
+}
+local UserInputService = game:GetService("UserInputService")
+
+t1.value7 = game:GetService("PathfindingService")
+t1.value8 = t1.value1.LocalPlayer
+local PlayerGui = t1.value8:WaitForChild("PlayerGui")
+
+if getgenv().BabisHub then
+    pcall(function()
+        getgenv().BabisHub:Destroy()
+    end)
+end
+if getgenv().BabisConnections then
+    for _, v in ipairs(getgenv().BabisConnections) do
+        local v6 = v
+
+        pcall(function()
+            v6:Disconnect()
+        end)
+    end
+end
+if getgenv().BabisAutoWinPlatform then
+    pcall(function()
+        getgenv().BabisAutoWinPlatform:Destroy()
+    end)
+end
+if getgenv().BabisESPFolder then
+    pcall(function()
+        getgenv().BabisESPFolder:Destroy()
+    end)
+end
+if getgenv().BabisESPConn then
+    pcall(function()
+        getgenv().BabisESPConn:Disconnect()
+    end)
+end
+if getgenv().BabisAntiKickHook then
+    pcall(function()
+        getgenv().BabisAntiKickHook()
+    end)
+end
+getgenv().BabisConnections = {}
+function t1.value9(p1)
+    table.insert(getgenv().BabisConnections, p1)
+end
+function t1.value10(p2, p3, p4)
+    local u45 = p4
+    pcall(function()
+        local value4 = t1.value4
+        local SetCore = value4.SetCore
+        local v399 = p2
+        local v400 = p3
+        local v401 = u45 or 3
+
+        SetCore(value4, "SendNotification", {
+			Title = v399,
+			Text = v400,
+			Duration = v401
+		})
+    end)
+end
+local function v7(p5)
+    local u47 = false
+    local inputPosition
+    local p5Position
+    p5.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            u47 = true
+            inputPosition = input.Position
+            p5Position = p5.Position
+        end
+    end)
+    p5.InputChanged:Connect(function(input)
+        if u47 and input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local v404 = input.Position - inputPosition
+
+            p5.Position = UDim2.new(p5Position.X.Scale, p5Position.X.Offset + v404.X, p5Position.Y.Scale, p5Position.Y.Offset + v404.Y)
+        end
+    end)
+    p5.InputEnded:Connect(function(input)
+        if not (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        end
+    end)
+end
+function t1.value11(p6)
+    local p6Size = p6.Size
+
+    t1.value3:Create(p6, TweenInfo.new(0.1), {
+		Size = UDim2.new(p6Size.X.Scale, p6Size.X.Offset + 2, p6Size.Y.Scale, p6Size.Y.Offset + 2)
+	}):Play()
+    task.delay(0.1, function()
+        t1.value3:Create(p6, TweenInfo.new(0.1), {
+			Size = p6Size
+		}):Play()
+    end)
+end
+t1.value12 = {
+	AutoWin = false,
+	AutoDodge = false,
+	AntiAbilities = false,
+	ESPBall = false,
+	AutoPlay = false
+}
+t1.value13 = true
+t1.value14 = nil
+t1.value14 = hookmetamethod(game, "__namecall", function(p7, ...)
+    if not t1.value13 then
+        return t1.value14(p7, ...)
+    end
+
+    local v51 = getnamecallmethod()
+    local v52 = false
+
+    if p7 == t1.value8 then
+        v52 = v51 == "Kick"
+    end
+
+    if v52 then
+        warn("[Babis-AntiKick] Blocked kick attempt")
+        t1.value10("Anti Kick", "Kick attempt blocked!", 3)
+
+        return nil
+    end
+
+    return t1.value14(p7, ...)
+end)
+getgenv().BabisAntiKickHook = function()
+    getgenv().BabisAntiKickHook = nil
+end
+print("[Babis] Anti Kick auto-enabled")
+t1.value15 = nil
+t1.value16 = nil
+t1.value17 = Vector3.new(-330.09, -500, 27.99)
+
+local function v8(p8)
+    local Character = t1.value8.Character
+
+    if not Character then
+        t1.value10("Auto Win", "No character!", 3)
+        t1.value12.AutoWin = false
+
+        return
+    end
+
+    local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+
+    if not HumanoidRootPart then
+        t1.value10("Auto Win", "No HRP!", 3)
+        t1.value12.AutoWin = false
+
+        return
+    end
+
+    if p8 then
+        t1.value15 = HumanoidRootPart.CFrame
+
+        if t1.value5:FindFirstChild("BabisAutoWinPlatform") then
+            t1.value5.BabisAutoWinPlatform:Destroy()
+        end
+
+        local Part = Instance.new("Part")
+
+        Part.Name = "BabisAutoWinPlatform"
+        Part.Size = Vector3.new(30, 2, 30)
+        Part.Position = t1.value17
+        Part.Anchored = true
+        Part.CanCollide = true
+        Part.Material = Enum.Material.SmoothPlastic
+        Part.Color = Color3.fromRGB(200, 200, 200)
+        Part.Parent = t1.value5
+        getgenv().BabisAutoWinPlatform = Part
+        HumanoidRootPart.CFrame = CFrame.new(Part.Position + Vector3.new(0, 5, 0))
+        t1.value10("Auto Win", "Teleported to platform!", 3)
+
+        return
+    end
+
+    if t1.value15 then
+        local value15 = t1.value15
+
+        t1.value10("Auto Win", "Returning to origin!", 3)
+
+        if t1.value16 then
+            pcall(function()
+                t1.value16:Disconnect()
+            end)
+        end
+
+        task.spawn(function()
+            local timestamp = tick()
+
+            while tick() - timestamp < 2 do
+                local Character2 = t1.value8.Character
+                local v408 = Character2 and Character2:FindFirstChild("HumanoidRootPart")
+
+                if v408 and v408.Parent then
+                    v408.CFrame = value15
+                    v408.AssemblyLinearVelocity = Vector3.zero
+                    v408.AssemblyAngularVelocity = Vector3.zero
+                end
+
+                task.wait(0.03)
+            end
+        end)
+    end
+
+    if getgenv().BabisAutoWinPlatform then
+        pcall(function()
+            getgenv().BabisAutoWinPlatform:Destroy()
+        end)
+        getgenv().BabisAutoWinPlatform = nil
+    end
+end
+t1.value18 = {
+	ScanRadius = 200,
+	BoxWidth = 10,
+	BoxHeight = 10,
+	BoxDepth = 10,
+	BoxOffsetY = 0,
+	MaxStep = 4,
+	UrgentStep = 9,
+	PredictTime = 0.12,
+	LeadTime = 0.35,
+	UrgentTime = 0.16,
+	ExtraMargin = 0.35,
+	ClearMargin = 0.6,
+	MaxSubsteps = 20,
+	SubstepStud = 2,
+	Predictive = true,
+	Vertical = true,
+	KeepVelocity = true,
+	NoDrag = true,
+	CenterDeadzone = 0.6,
+	SideCommitTime = 0.4,
+	Smoothing = 0.55,
+	UrgentSmoothing = 1,
+	MinStep = 0.03,
+	VerticalDamp = 0.35,
+	SlowSpeed = 2,
+	ClearanceProbe = 14,
+	ClearanceMin = 5,
+	WallPadding = 1.2,
+	GroundDrop = 60,
+	RefreshInterval = 0.2,
+	SphereMinSpeed = 4,
+	SphereMinSize = 3,
+	MaxBalls = 24,
+	BallsFolderName = "Balls",
+	PracticePath = {
+		"Lobby",
+		"PracticeArea",
+		"PracticeBalls"
+	},
+	BallKeywords = {
+		"ball",
+		"practice"
+	}
+}
+local new = Vector3.new
+local zero = Vector3.zero
+t1.value19 = new
+t1.value20 = zero
+local min = math.min
+local max = math.max
+local abs = math.abs
+local ceil = math.ceil
+local clamp = math.clamp
+t1.value21 = 1e999
+t1.value22 = min
+t1.value23 = max
+t1.value24 = abs
+t1.value25 = ceil
+t1.value26 = clamp
+local insert = table.insert
+local lower = string.lower
+local find = string.find
+t1.value27 = insert
+t1.value28 = lower
+t1.value29 = find
+t1.value30 = {}
+t1.value31 = {}
+t1.value32 = {}
+t1.value33 = {}
+t1.value34 = nil
+t1.value35 = nil
+t1.value36 = nil
+t1.value37 = 0
+t1.value38 = 1
+t1.value39 = 0
+t1.value40 = 0
+t1.value41 = nil
+t1.value42 = nil
+t1.value43 = nil
+t1.value44 = nil
+t1.value45 = RaycastParams.new()
+t1.value45.FilterType = Enum.RaycastFilterType.Exclude
+t1.value45.IgnoreWater = true
+function t1.value46()
+    local t2 = {}
+
+    if t1.value41 then
+        t1.value27(t2, t1.value41)
+    end
+
+    if t1.value34 then
+        t1.value27(t2, t1.value34)
+    end
+
+    if t1.value35 then
+        t1.value27(t2, t1.value35)
+    end
+
+    if t1.value36 then
+        t1.value27(t2, t1.value36)
+    end
+
+    t1.value45.FilterDescendantsInstances = t2
+end
+local function v19(p9)
+    t1.value42 = p9:FindFirstChildOfClass("Humanoid") or p9:WaitForChild("Humanoid", 3)
+    t1.value43 = p9:FindFirstChild("HumanoidRootPart") or p9:WaitForChild("HumanoidRootPart", 3)
+    t1.value46()
+end
+if t1.value8.Character then
+    v19(t1.value8.Character)
+end
+t1.value8.CharacterAdded:Connect(v19)
+
+function t1.value47(p10, p11)
+    for _, v in ipairs(p11) do
+        if not p10 then
+            return nil
+        end
+
+        p10 = p10:FindFirstChild(v)
+    end
+
+    return p10
+end
+function t1.value48(p12)
+    local v85 = t1.value28(p12)
+
+    for _, v in ipairs(t1.value18.BallKeywords) do
+        if t1.value29(v85, v, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+function t1.value49(p13)
+    local Model = p13:FindFirstAncestorOfClass("Model")
+
+    while Model do
+        if t1.value1:GetPlayerFromCharacter(Model) then
+            return true
+        end
+
+        Model = Model:FindFirstAncestorOfClass("Model")
+    end
+
+    return false
+end
+function t1.value50(p14)
+    if not p14:IsA("Part") then
+        return false
+    end
+
+    if p14.Shape ~= Enum.PartType.Ball then
+        return false
+    end
+
+    if p14.Size.X < t1.value18.SphereMinSize then
+        return false
+    end
+
+    if p14.AssemblyLinearVelocity.Magnitude < t1.value18.SphereMinSpeed then
+        return false
+    end
+
+    return not t1.value49(p14)
+end
+t1.value51 = nil
+function t1.value51(p15, p16, p17)
+    if not p15 then
+        return
+    end
+
+    for _, descendant in ipairs(p15:GetDescendants()) do
+        if descendant:IsA("BasePart") and not p17[descendant] then
+            p17[descendant] = true
+            t1.value27(p16, descendant)
+        end
+    end
+end
+function t1.value52(p18)
+    if p18 - t1.value37 < t1.value18.RefreshInterval then
+        return
+    end
+    local v113 = false
+    if not t1.value34 or not t1.value34.Parent then
+        v113 = true
+        t1.value34 = t1.value5:FindFirstChild(t1.value18.BallsFolderName)
+    end
+    if not t1.value35 or not t1.value35.Parent then
+        t1.value35 = t1.value47(t1.value5, t1.value18.PracticePath)
+        v113 = true
+    end
+    if not t1.value36 or not t1.value36.Parent then
+        local children = t1.value5:GetChildren()
+
+        if children[3] then
+            t1.value36 = children[3]
+            v113 = true
+        else
+            t1.value36 = nil
+        end
+    end
+    if v113 then
+        t1.value46()
+    end
+    local t3 = {}
+    local t4 = {}
+    if t1.value34 then
+        t1.value51(t1.value34, t4, t3)
+    end
+    if t1.value35 then
+        t1.value51(t1.value35, t4, t3)
+    end
+    if t1.value36 then
+        for _, descendant in ipairs(t1.value36:GetDescendants()) do
+            local v119 = descendant:IsA("BasePart")
+
+            if v119 then
+                v119 = not t3[descendant]
+
+                if v119 then
+                    v119 = not t1.value49(descendant)
+                end
+            end
+
+            if v119 then
+                t3[descendant] = true
+                t1.value27(t4, descendant)
+            end
+        end
+
+        if t1.value36:IsA("BasePart") and (not t3[t1.value36] and not t1.value49(t1.value36)) then
+            t3[t1.value36] = true
+            t1.value27(t4, t1.value36)
+        end
+    end
+    for v122, v123 in ipairs(t1.value5:GetChildren()) do
+
+        local v124 = v123 ~= t1.value34
+
+        if v124 then
+            v124 = v123 ~= t1.value35
+
+            if v124 then
+                v124 = v123 ~= t1.value36
+            end
+        end
+
+        if v124 and not t1.value1:GetPlayerFromCharacter(v123) then
+            local v125 = v123:IsA("BasePart")
+
+            if v125 then
+                v125 = not t3[v123]
+
+                if v125 then
+                    v125 = t1.value48(v123.Name) or t1.value50(v123)
+                end
+            end
+
+            if v125 then
+                t3[v123] = true
+                t1.value27(t4, v123)
+            elseif v123:IsA("Folder") or v123:IsA("Model") then
+                if t1.value48(v123.Name) then
+                    t1.value51(v123, t4, t3)
+                else
+                    local GetChildren = v123.GetChildren
+
+                    for _, v in ipairs(GetChildren(v123)) do
+                        if v:IsA("BasePart") and (not t3[v] and t1.value48(v.Name)) or t1.value50(v) then
+                            t3[v] = true
+                            t1.value27(t4, v)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for i = #t1.value30, 1, -1 do
+        t1.value30[i] = nil
+    end
+    local v130, v131, v132 = ipairs(t4)
+    while true do
+        local v133
+
+        v132, v133 = v130(v131, v132)
+
+        if not v132 or v132 > t1.value18.MaxBalls then
+            break
+        end
+
+        t1.value27(t1.value30, v133)
+    end
+    for k in pairs(t1.value32) do
+        local v135 = k
+
+        if not v135.Parent then
+            t1.value32[v135] = nil
+            t1.value31[v135] = nil
+        end
+    end
+end
+function t1.value53(p19, p20, p21)
+    local AssemblyLinearVelocity = p19.AssemblyLinearVelocity
+
+    if AssemblyLinearVelocity.Magnitude > 1 then
+        t1.value31[p19] = AssemblyLinearVelocity
+        t1.value32[p19] = {
+			p20,
+			p21
+		}
+
+        return AssemblyLinearVelocity
+    end
+
+    local v99 = t1.value32[p19]
+
+    if v99 then
+        local v100 = p21 - v99[2]
+
+        if v100 > 0.05 then
+            local v101 = (p20 - v99[1]) / v100
+
+            t1.value31[p19] = v101
+            t1.value32[p19] = {
+				p20,
+				p21
+			}
+
+            return v101
+        end
+
+        return t1.value31[p19] or AssemblyLinearVelocity
+    end
+
+    t1.value32[p19] = {
+		p20,
+		p21
+	}
+
+    return t1.value31[p19] or AssemblyLinearVelocity
+end
+function t1.value54(p22, p23)
+    local v73 = t1.value24(p22.X) - (t1.value18.BoxWidth * 0.5 + p23)
+    local v74 = t1.value24(p22.Y - t1.value18.BoxOffsetY)
+    local BoxHeight = t1.value18.BoxHeight
+    local value24 = t1.value24
+    local v77 = v74 - (BoxHeight * 0.5 + p23)
+    local v78 = value24(p22.Z) - (t1.value18.BoxDepth * 0.5 + p23)
+    local value23 = t1.value23
+
+    return t1.value23(v73, value23(v77, v78))
+end
+t1.value55 = nil
+function t1.value55(p24, p25)
+    local raycastResult = t1.value5:Raycast(p24, p25 * t1.value18.ClearanceProbe, t1.value45)
+
+    if not raycastResult then
+        return t1.value18.ClearanceProbe
+    end
+
+    return raycastResult.Distance
+end
+function t1.value56(p26, p27, p28, p29)
+    local v153 = if not (t1.value24(p28) > t1.value18.CenterDeadzone) then t1.value38 else not (p28 >= 0) and 1 or -1
+
+    if p29 - t1.value39 < t1.value18.SideCommitTime then
+        return t1.value38
+    end
+
+    local p26Position = p26.Position
+    local v155 = t1.value55(p26Position, p27 * v153)
+
+    if v155 < t1.value18.ClearanceMin and v155 < t1.value55(p26Position, p27 * -v153) then
+        v153 = -v153
+    end
+
+    if v153 ~= t1.value38 then
+        t1.value38 = v153
+    end
+
+    return t1.value38
+end
+function t1.value57(p30)
+    return t1.value18.BoxWidth * 0.5 * t1.value24(p30.X) + t1.value18.BoxHeight * 0.5 * t1.value24(p30.Y) + t1.value18.BoxDepth * 0.5 * t1.value24(p30.Z)
+end
+function t1.value58(p31, p32)
+    local v138 = t1.value18.BoxWidth * 0.5 + p32 + t1.value18.ExtraMargin
+    local v139 = t1.value18.BoxHeight * 0.5 + p32
+    local ExtraMargin = t1.value18.ExtraMargin
+    local value18 = t1.value18
+    local v142 = v139 + ExtraMargin
+    local v143 = value18.BoxDepth * 0.5 + p32 + t1.value18.ExtraMargin
+    local v144 = p31.Y - t1.value18.BoxOffsetY
+    local v145 = v138 - t1.value24(p31.X)
+    local v146 = v142 - t1.value24(v144)
+    local v147 = v143 - t1.value24(p31.Z)
+
+    if v145 <= 0 or (v146 <= 0 or v147 <= 0) then
+        return nil
+    end
+
+    local s1 = "X"
+
+    if v147 < v145 then
+        s1 = "Z"
+        v145 = v147
+    end
+
+    if t1.value18.Vertical and v145 > v146 * (1 / t1.value18.VerticalDamp) then
+        v145 = v146
+        s1 = "Y"
+    end
+
+    if s1 == "X" then
+        return p31.X >= 0 and t1.value19(-1, 0, 0) or t1.value19(1, 0, 0), v145
+    end
+
+    if s1 == "Z" then
+        return p31.Z >= 0 and t1.value19(0, 0, -1) or t1.value19(0, 0, 1), v145
+    end
+
+    return v144 >= 0 and t1.value19(0, -1, 0) or t1.value19(0, 1, 0), v145
+end
+function t1.value59(p33, p34, p35)
+    local value5 = t1.value5
+    local WallPadding = t1.value18.WallPadding
+    local value45 = t1.value45
+    local raycastResult = value5:Raycast(p33, p34 * (p35 + WallPadding), value45)
+
+    if not raycastResult then
+        return p35
+    end
+
+    local v111 = raycastResult.Distance - t1.value18.WallPadding
+
+    if v111 <= 0.05 then
+        return 0
+    end
+
+    return t1.value22(p35, v111)
+end
+function t1.value60(p36)
+    if not t1.value18.NoDrag then
+        return p36
+    end
+
+    for i = 1, #t1.value33 do
+        local v69 = t1.value33[i]
+        local v70 = p36:Dot(v69)
+
+        if v70 > 0 then
+            p36 -= v69 * v70
+        end
+    end
+
+    return p36
+end
+t1.value61 = nil
+function t1.value61(p37, p38, _)
+    local v163 = t1.value60(p37)
+    local Magnitude = v163.Magnitude
+
+    if Magnitude < t1.value18.MinStep then
+        return false
+    end
+
+    local Unit = v163.Unit
+    local v166 = if not p38 then t1.value22(Magnitude * t1.value18.Smoothing, t1.value18.MaxStep) else t1.value22(Magnitude * t1.value18.UrgentSmoothing, t1.value18.UrgentStep)
+
+    if v166 < t1.value18.MinStep then
+        return false
+    end
+
+    local value43Position = t1.value43.Position
+    local v168 = t1.value59(value43Position, Unit, v166)
+
+    if v168 <= 0.02 then
+        local v169 = t1.value19(-Unit.Z, 0, Unit.X)
+
+        if v169.Magnitude < 0.05 then
+            return false
+        end
+
+        local v170 = t1.value60(v169.Unit)
+
+        if v170.Magnitude < 0.05 then
+            return false
+        end
+
+        Unit = v170.Unit
+        v168 = t1.value59(value43Position, Unit, v166)
+
+        if v168 <= 0.02 then
+            local v171 = t1.value60(-Unit)
+
+            if v171.Magnitude < 0.05 then
+                return false
+            end
+
+            Unit = v171.Unit
+            v168 = t1.value59(value43Position, Unit, v166)
+        end
+
+        if v168 <= 0.02 then
+            return false
+        end
+
+        local _ = -t1.value38
+    end
+
+    local v173 = Unit * v168
+
+    if t1.value24(v173.Y) < 0.05 and not t1.value5:Raycast(t1.value43.Position + v173 + t1.value19(0, 5, 0), t1.value19(0, -t1.value18.GroundDrop, 0), t1.value45) then
+        return false
+    end
+
+    local AssemblyLinearVelocity = t1.value43.AssemblyLinearVelocity
+
+    t1.value43.CFrame = t1.value43.CFrame + v173
+
+    if t1.value18.KeepVelocity then
+        t1.value43.AssemblyLinearVelocity = AssemblyLinearVelocity
+    end
+
+    return true
+end
+t1.value62 = nil
+function t1.value62(p40, p41)
+    local v177 = not t1.value43
+    if not v177 then
+        v177 = not t1.value43.Parent or (not t1.value42 or t1.value42.Health <= 0)
+    end
+    if v177 then
+        return false
+    end
+    local value43CFrame = t1.value43.CFrame
+    local value43CFramePosition = value43CFrame.Position
+    local AssemblyLinearVelocity = t1.value43.AssemblyLinearVelocity
+    local v181 = false
+    local n1 = 0
+    local v183 = p41 + (t1.value18.Predictive and t1.value18.PredictTime or 0) + t1.value18.LeadTime
+    local value20 = t1.value20
+    for i = #t1.value33, 1, -1 do
+        t1.value33[i] = nil
+    end
+    for v188, v189 in ipairs(t1.value30) do
+
+        if v189 and v189.Parent then
+            local Position = v189.Position
+
+            if (Position - value43CFramePosition).Magnitude < t1.value18.ScanRadius then
+                local v191 = v189.Size.X * 0.5
+                local v192 = t1.value53(v189, Position, p40) - AssemblyLinearVelocity
+                local Magnitude = v192.Magnitude
+                local v194 = v192 * v183
+                local n2 = 1
+                local Magnitude2 = v194.Magnitude
+
+                if Magnitude2 > t1.value18.SubstepStud then
+                    n2 = t1.value26(t1.value25(Magnitude2 / t1.value18.SubstepStud), 1, t1.value18.MaxSubsteps)
+                end
+
+                local value21 = t1.value21
+                local v198 = false
+
+                for i = 0, n2 do
+                    local v200 = i / n2
+                    local v201 = value43CFrame:PointToObjectSpace(Position + v194 * v200)
+
+                    if t1.value54(v201, v191) < t1.value18.ExtraMargin then
+                        v198 = true
+                        value21 = v200 * v183
+
+                        break
+                    end
+                end
+
+                if v198 then
+                    local v202
+                    if Magnitude > t1.value18.SlowSpeed then
+                        local Unit = v192.Unit
+
+                        t1.value27(t1.value33, Unit)
+
+                        local v204 = t1.value19(Unit.Z, 0, -Unit.X)
+
+                        if v204.Magnitude > 0.05 then
+                            local Unit2 = v204.Unit
+                            local v206 = (Position - value43CFramePosition):Dot(Unit2)
+                            local v207 = t1.value56(value43CFrame, Unit2, v206, p40)
+                            local v208 = value43CFrame:VectorToObjectSpace(Unit2)
+                            local v209 = t1.value57(v208) + v191 + t1.value18.ExtraMargin + t1.value18.ClearMargin
+                            local v210 = v209 - t1.value24(v206)
+
+                            if v206 * v207 > 0 then
+                                v210 = v209 + t1.value24(v206)
+                            end
+
+                            if v210 > 0 then
+                                v202 = Unit2 * v207 * v210
+                            end
+                        end
+                    end
+                    if not v202 then
+                        local v211 = value43CFrame:PointToObjectSpace(Position)
+                        local v212, v213 = t1.value58(v211, v191)
+
+                        if v212 then
+                            v202 = value43CFrame:VectorToWorldSpace(v212) * v213
+                        end
+                    end
+                    if v202 then
+                        if value21 <= t1.value18.UrgentTime then
+                            v181 = true
+                        end
+
+                        value20 += v202
+                        n1 += 1
+                    end
+                end
+            end
+        end
+    end
+    if n1 == 0 then
+        return false
+    end
+    t1.value40 = p40
+    local v214 = t1.value19(value20.X, value20.Y * t1.value18.VerticalDamp, value20.Z)
+
+    return t1.value61(v214, v181, p40)
+end
+t1.value63 = nil
+function t1.value63(p42)
+    if not t1.value12.AutoDodge then
+        return
+    end
+
+    local timestamp = tick()
+
+    t1.value52(timestamp)
+
+    local v217 = not t1.value43
+
+    if not v217 then
+        v217 = not t1.value43.Parent or (not t1.value42 or t1.value42.Health <= 0)
+    end
+
+    if v217 then
+        return
+    end
+
+    if not (timestamp - t1.value40 > 1) then
+    end
+
+    for _ = 1, 3 do
+        local ok, result = pcall(t1.value62, timestamp, p42)
+        local v221 = not ok
+
+        if not v221 then
+            v221 = not result
+        end
+
+        if v221 then
+            return
+        end
+    end
+end
+function t1.value64(p43)
+    if not p43 then
+        if t1.value44 then
+            pcall(function()
+                t1.value44:Disconnect()
+            end)
+            t1.value44 = nil
+        end
+
+        t1.value10("Auto Dodge", "OFF", 2)
+        print("[Babis] Auto Dodge OFF")
+
+        return
+    end
+
+    if t1.value44 then
+        pcall(function()
+            t1.value44:Disconnect()
+        end)
+    end
+
+    t1.value44 = t1.value2.Heartbeat:Connect(function(dt)
+        local success, result = pcall(t1.value63, dt)
+        if not success then
+            warn("Dodge err: " .. tostring(result))
+        end
+    end)
+    t1.value9(t1.value44)
+    t1.value10("Auto Dodge", "ON", 2)
+    print("[Babis] Auto Dodge ON")
+end
+t1.value65 = {}
+t1.value66 = 16
+function t1.value67(p44)
+    if not p44 then
+        return
+    end
+
+    for _, descendant in ipairs(p44:GetDescendants()) do
+        local v159 = descendant
+
+        if v159:IsA("BallSocketConstraint") and v159.Name == "RagdollBallSocket" then
+            pcall(function()
+                v159:Destroy()
+            end)
+        end
+
+        if v159:IsA("NoCollisionConstraint") and v159.Name == "RagdollNoCollision" then
+            pcall(function()
+                v159:Destroy()
+            end)
+        end
+
+        if v159:IsA("AnimationConstraint") and v159.Name ~= "Root" then
+            pcall(function()
+                v159:Destroy()
+            end)
+        end
+
+        if v159:IsA("BodyVelocity") or (v159:IsA("BodyGyro") or v159:IsA("BodyPosition")) then
+            pcall(function()
+                v159:Destroy()
+            end)
+        end
+    end
+end
+t1.value68 = nil
+function t1.value68(p45)
+    if not p45 then
+        return
+    end
+
+    for _, descendant in ipairs(p45:GetDescendants()) do
+        local v63 = descendant
+
+        if v63:IsA("Motor6D") and (v63.Name ~= "Root" and v63.Enabled == false) then
+            pcall(function()
+                v63.Enabled = true
+            end)
+        end
+    end
+end
+function t1.value69(p46)
+    if not p46 then
+        return
+    end
+    for v226, v227 in ipairs(t1.value65) do
+
+        local v228 = v227
+
+        pcall(function()
+            v228:Disconnect()
+        end)
+    end
+    t1.value65 = {}
+    local Humanoid = p46:FindFirstChildOfClass("Humanoid")
+    if not Humanoid then
+        return
+    end
+    t1.value66 = Humanoid.WalkSpeed > 0 and Humanoid.WalkSpeed or 16
+    if Humanoid.JumpPower > 0 then
+        local _ = Humanoid.JumpPower
+    end
+    local connection = Humanoid.StateChanged:Connect(function(_, newState)
+        if not t1.value12.AntiAbilities then
+            return
+        end
+
+        if newState == Enum.HumanoidStateType.Ragdoll or (newState == Enum.HumanoidStateType.FallingDown or newState == Enum.HumanoidStateType.Physics) then
+            Humanoid:ChangeState(Enum.HumanoidStateType.Running)
+            t1.value67(p46)
+            t1.value68(p46)
+        end
+    end)
+    table.insert(t1.value65, connection)
+    local connection2 = Humanoid:GetPropertyChangedSignal("PlatformStand"):Connect(function()
+        if not t1.value12.AntiAbilities then
+            return
+        end
+
+        if Humanoid.PlatformStand then
+            Humanoid.PlatformStand = false
+            Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+            t1.value67(p46)
+            t1.value68(p46)
+        end
+    end)
+    table.insert(t1.value65, connection2)
+    local connection3 = Humanoid:GetPropertyChangedSignal("Sit"):Connect(function()
+        if not t1.value12.AntiAbilities then
+            return
+        end
+
+        if Humanoid.Sit then
+            Humanoid.Sit = false
+            Humanoid:ChangeState(Enum.HumanoidStateType.Running)
+        end
+    end)
+    table.insert(t1.value65, connection3)
+    local connection4 = Humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+        if not t1.value12.AntiAbilities then
+            return
+        end
+
+        if Humanoid.WalkSpeed < 1 and Humanoid.WalkSpeed > 0 then
+            Humanoid.WalkSpeed = t1.value66
+
+            return
+        end
+
+        if Humanoid.WalkSpeed > 0 then
+            local _ = Humanoid.WalkSpeed
+        end
+    end)
+    table.insert(t1.value65, connection4)
+    local connection5 = p46.DescendantAdded:Connect(function(descendant)
+        if not t1.value12.AntiAbilities then
+            return
+        end
+
+        if descendant:IsA("BallSocketConstraint") and descendant.Name == "RagdollBallSocket" then
+            task.delay(0.05, function()
+                pcall(function()
+                    descendant:Destroy()
+                end)
+            end)
+        end
+
+        if descendant:IsA("AnimationConstraint") and descendant.Name ~= "Root" then
+            task.delay(0.05, function()
+                pcall(function()
+                    descendant:Destroy()
+                end)
+            end)
+        end
+    end)
+    table.insert(t1.value65, connection5)
+end
+local function v20(p48)
+    if not p48 then
+        for _, v in ipairs(t1.value65) do
+            local v239 = v
+
+            pcall(function()
+                v239:Disconnect()
+            end)
+        end
+
+        t1.value10("Anti Abilities", "OFF", 2)
+
+        return
+    end
+
+    if t1.value8.Character then
+        t1.value69(t1.value8.Character)
+    end
+
+    t1.value10("Anti Abilities", "ON", 3)
+end
+t1.value8.CharacterAdded:Connect(function(character)
+    task.wait(0.5)
+
+    if t1.value12.AntiAbilities then
+        t1.value69(character)
+    end
+end)
+t1.value70 = {}
+t1.value71 = nil
+t1.value71 = nil
+t1.value72 = 0
+function t1.value73()
+
+    for v244, v245 in pairs(t1.value70) do
+
+        local v246 = v245
+
+        if v246.Billboard then
+            pcall(function()
+                v246.Billboard:Destroy()
+            end)
+        end
+    end
+    t1.value70 = {}
+    if t1.value71 then
+        pcall(function()
+            t1.value71:Disconnect()
+        end)
+        t1.value71 = nil
+    end
+    if getgenv().BabisESPFolder then
+        pcall(function()
+            getgenv().BabisESPFolder:Destroy()
+        end)
+        getgenv().BabisESPFolder = nil
+    end
+end
+function t1.value74(p49)
+    if t1.value70[p49] then
+        return
+    end
+
+    if not getgenv().BabisESPFolder then
+        return
+    end
+
+    local BillboardGui = Instance.new("BillboardGui")
+
+    BillboardGui.Name = "ESP"
+    BillboardGui.Adornee = p49
+    BillboardGui.Size = UDim2.new(0, 80, 0, 28)
+    BillboardGui.StudsOffset = Vector3.new(0, 2, 0)
+    BillboardGui.AlwaysOnTop = true
+    BillboardGui.Parent = getgenv().BabisESPFolder
+
+    local TextLabel = Instance.new("TextLabel", BillboardGui)
+
+    TextLabel.Size = UDim2.new(1, 0, 0.55, 0)
+    TextLabel.Position = UDim2.new(0, 0, 0, 0)
+    TextLabel.BackgroundTransparency = 1
+    TextLabel.Text = "BALL"
+    TextLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+    TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    TextLabel.TextStrokeTransparency = 0
+    TextLabel.Font = Enum.Font.Code
+    TextLabel.TextSize = 11
+
+    local TextLabel2 = Instance.new("TextLabel", BillboardGui)
+
+    TextLabel2.Size = UDim2.new(1, 0, 0.45, 0)
+    TextLabel2.Position = UDim2.new(0, 0, 0.55, 0)
+    TextLabel2.BackgroundTransparency = 1
+    TextLabel2.Text = "0 km/h"
+    TextLabel2.TextColor3 = Color3.fromRGB(255, 220, 50)
+    TextLabel2.TextStrokeColor3 = Color3.new(0, 0, 0)
+    TextLabel2.TextStrokeTransparency = 0
+    TextLabel2.Font = Enum.Font.Code
+    TextLabel2.TextSize = 10
+    t1.value70[p49] = {
+		Billboard = BillboardGui,
+		SpeedLabel = TextLabel2
+	}
+end
+local function v21()
+    if tick() - t1.value72 < 0.1 then
+        return
+    end
+    local v251 = t1.value5:GetChildren()[3]
+    if not v251 then
+        for k, v in pairs(t1.value70) do
+            local v254 = v
+
+            if v254.Billboard then
+                pcall(function()
+                    v254.Billboard:Destroy()
+                end)
+            end
+
+            t1.value70[k] = nil
+        end
+
+        return
+    end
+    local t6 = {}
+    local n3 = 0
+    local v257, v258, v259 = ipairs(v251:GetChildren())
+    local g261
+    repeat
+        local v260
+
+        repeat
+            v259, v260 = v257(v258, v259)
+
+            if not v259 then
+                g261 = true
+            end
+
+            if g261 then
+                break
+            end
+        until v260:IsA("BasePart")
+
+        if g261 then
+            break
+        end
+
+        t6[v260] = true
+        t1.value74(v260)
+        n3 += 1
+    until n3 > 50
+    g261 = false
+    if n3 <= 50 then
+        local GetDescendants = v251.GetDescendants
+
+        for _, v in ipairs(GetDescendants(v251)) do
+            if v:IsA("BasePart") then
+                t6[v] = true
+                t1.value74(v)
+                n3 += 1
+
+                if n3 > 50 then
+                    break
+                end
+            end
+        end
+    end
+    for k, v in pairs(t1.value70) do
+        local v267 = k
+        local v268 = v
+
+        if t6[v267] and v267.Parent then
+            local Magnitude = v267.AssemblyLinearVelocity.Magnitude
+
+            v268.SpeedLabel.Text = tostring((math.floor(Magnitude * 3.6))) .. " km/h"
+        else
+            if v268.Billboard then
+                pcall(function()
+                    v268.Billboard:Destroy()
+                end)
+            end
+
+            t1.value70[v267] = nil
+        end
+    end
+end
+function t1.value75(p50)
+    if not p50 then
+        t1.value73()
+        t1.value10("ESP Ball", "OFF", 2)
+
+        return
+    end
+
+    t1.value73()
+
+    local Folder = Instance.new("Folder")
+
+    Folder.Name = "BabisESP"
+    Folder.Parent = t1.value5
+    getgenv().BabisESPFolder = Folder
+    t1.value71 = t1.value2.Heartbeat:Connect(function()
+        pcall(v21)
+    end)
+    t1.value9(t1.value71)
+    t1.value10("ESP Ball", "ON - Folder 3 (max 50)", 3)
+end
+t1.value76 = nil
+t1.value77 = nil
+t1.value78 = nil
+t1.value79 = false
+t1.value80 = Vector3.new(0, 10, 0)
+t1.value81 = 60
+t1.value82 = 8
+t1.value83 = 4
+t1.value84 = nil
+function t1.value84(p51, p52)
+    if not getnilinstances then
+        return nil
+    end
+
+    local _next = next
+    local v275, v276 = getnilinstances()
+    local v277
+
+    repeat
+        v276, v277 = _next(v275, v276)
+
+        if not v276 then
+            return nil
+        end
+    until p52 == v277.ClassName and p51 == v277.Name
+
+    return v277
+end
+function t1.value85()
+    local t7 = {}
+    local Balls = t1.value5:FindFirstChild("Balls")
+
+    if Balls then
+        for _, v in ipairs({
+			"Big Ball",
+			"Speed Ball",
+			"Death Ball",
+			"Duo Ball",
+			"Destruction Ball",
+			"Invis Ball"
+		}) do
+            local v2 = Balls:FindFirstChild(v)
+
+            if v2 and v2:IsA("BasePart") then
+                table.insert(t7, v2)
+            end
+        end
+
+        local children = Balls:GetChildren()
+
+        if children[2] and children[2]:IsA("BasePart") then
+            table.insert(t7, children[2])
+        end
+
+        if children[3] and children[3]:IsA("BasePart") then
+            table.insert(t7, children[3])
+        end
+
+        if children[4] and children[4]:IsA("BasePart") then
+            table.insert(t7, children[4])
+        end
+    end
+
+    for _, v in ipairs({
+		"Virus Ball",
+		"Invis Ball",
+		"Destruction Ball",
+		"Speed Ball"
+	}) do
+        local v286 = t1.value84(v, "Part")
+
+        if v286 then
+            table.insert(t7, v286)
+        end
+    end
+
+    return t7
+end
+t1.value86 = nil
+function t1.value86(p53, p54, p55)
+    local value5 = t1.value5
+    local vector3 = Vector3.new(0, 2, 0)
+    local Raycast = value5.Raycast
+    local v293 = p54 * p55
+    local v294 = Raycast(value5, p53 + vector3, v293)
+
+    if v294 then
+        return v294.Distance
+    end
+
+    return p55
+end
+function t1.value87(p56, p57, p58)
+    local v298 = p58 - p56
+    local Unit = p57.Unit
+    local v300 = v298:Dot(Unit)
+    if v300 < 0 then
+        return nil
+    end
+    if (p58 - (p56 + Unit * v300)).Magnitude > 8 then
+        return nil
+    end
+    local v301 = v300 / p57.Magnitude
+    if v301 > 1.5 or v301 < 0 then
+        return nil
+    end
+    local Unit3 = Vector3.new(-Unit.Z, 0, Unit.X).Unit
+    local t8 = {
+		Unit3,
+		-Unit3,
+		-Unit,
+		Unit
+	}
+    local v304
+    local n4 = 0
+    for v308, v309 in ipairs(t8) do
+
+        local v310 = t1.value86(p58, v309, 25)
+
+        if n4 < v310 then
+            n4 = v310
+            v304 = v309
+        end
+    end
+    if not v304 then
+        return nil
+    end
+
+    return p58 + v304 * 12
+end
+function t1.value88(p59)
+    return t1.value5:Raycast(p59 + Vector3.new(0, 5, 0), Vector3.new(0, -25, 0)) ~= nil
+end
+function t1.value89(p60)
+    for _ = 1, 6 do
+        local v326 = math.random()
+        local _math = math
+        local v328 = v326 * 3.141592653589793 * 2
+        local v329 = _math.random(10, t1.value81)
+        local v330 = p60 + Vector3.new(math.cos(v328) * v329, 0, math.sin(v328) * v329)
+
+        if t1.value88(v330) then
+            return v330
+        end
+    end
+
+    return t1.value80 + Vector3.new(0, 10, 0)
+end
+function t1.value90(p61, p62, p63)
+    local v314 = t1.value7:CreatePath({
+		AgentRadius = 2,
+		AgentHeight = 5,
+		AgentCanJump = true
+	})
+
+    if not pcall(function()
+        v314:ComputeAsync(p62.Position, p63)
+    end) or v314.Status ~= Enum.PathStatus.Success then
+        p61:MoveTo(p63)
+
+        local u315 = false
+        local connection = p61.MoveToFinished:Connect(function()
+            u315 = true
+        end)
+        local timestamp = tick()
+
+        while not u315 and t1.value79 and not (tick() - timestamp > t1.value82) and not t1.value78 do
+            task.wait(0.2)
+        end
+
+        connection:Disconnect()
+
+        return
+    end
+
+    local Waypoints = v314:GetWaypoints()
+
+    for _, v in ipairs(Waypoints) do
+        if not t1.value79 then
+            return
+        end
+
+        if t1.value78 then
+            return
+        end
+
+        if v.Action == Enum.PathWaypointAction.Jump then
+            p61.Jump = true
+        end
+
+        p61:MoveTo(v.Position)
+
+        local u321 = false
+        local connection = p61.MoveToFinished:Connect(function()
+            u321 = true
+        end)
+        local timestamp = tick()
+
+        while not u321 and t1.value79 and not (tick() - timestamp > t1.value82) and not t1.value78 and not ((p62.Position - v.Position).Magnitude <= t1.value83) do
+            task.wait(0.1)
+        end
+
+        connection:Disconnect()
+    end
+end
+function t1.value91()
+    if not t1.value79 then
+        return
+    end
+    local Character = t1.value8.Character
+    if not Character then
+        return
+    end
+    local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    if not HumanoidRootPart or (not Humanoid or Humanoid.Health <= 0) then
+        return
+    end
+    local HumanoidRootPartPosition = HumanoidRootPart.Position
+    local raycastResult = t1.value5:Raycast(HumanoidRootPartPosition + Vector3.new(0, 3, 0), Vector3.new(0, -60, 0))
+    if not raycastResult or raycastResult.Distance > 35 then
+        HumanoidRootPart.CFrame = CFrame.new(t1.value80 + Vector3.new(0, 10, 0))
+        t1.value78 = t1.value89(HumanoidRootPart.Position)
+
+        if Humanoid then
+            Humanoid:MoveTo(t1.value78)
+        end
+
+        return
+    end
+    local v336 = t1.value85()
+    local v337
+    local huge = math.huge
+    for v341, v342 in ipairs(v336) do
+
+        if v342 and v342.Parent or t1.value84(v342.Name, "Part") then
+            local AssemblyLinearVelocity = v342.AssemblyLinearVelocity
+
+            if AssemblyLinearVelocity.Magnitude > 2 then
+                local v344 = t1.value87(v342.Position, AssemblyLinearVelocity, HumanoidRootPartPosition)
+
+                if v344 then
+                    local Magnitude = (v342.Position - HumanoidRootPartPosition).Magnitude
+
+                    if Magnitude < huge then
+                        v337 = v344
+                        huge = Magnitude
+                    end
+                end
+            end
+        end
+    end
+    if v337 then
+        t1.value78 = v337
+        Humanoid:MoveTo(t1.value78)
+    end
+end
+t1.value92 = nil
+function t1.value92()
+    while t1.value79 do
+        local Character = t1.value8.Character
+
+        if not Character then
+            task.wait(1)
+        else
+            local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+            local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+
+            if not Humanoid or (not HumanoidRootPart or Humanoid.Health <= 0) then
+                task.wait(1)
+            elseif t1.value78 then
+                local value78 = t1.value78
+
+                t1.value78 = nil
+                Humanoid:MoveTo(value78)
+
+                local u350 = false
+                local connection = Humanoid.MoveToFinished:Connect(function()
+                    u350 = true
+                end)
+                local timestamp = tick()
+
+                while not u350 and t1.value79 and not (tick() - timestamp > t1.value82) and not t1.value78 do
+                    task.wait(0.15)
+                end
+
+                connection:Disconnect()
+            else
+                local v353 = t1.value89(HumanoidRootPart.Position)
+
+                pcall(function()
+                    t1.value90(Humanoid, HumanoidRootPart, v353)
+                end)
+            end
+        end
+    end
+end
+function t1.value93(p64)
+    if not p64 then
+        if t1.value76 then
+            pcall(function()
+                t1.value76:Disconnect()
+            end)
+            t1.value76 = nil
+        end
+
+        if not t1.value77 then
+        end
+
+        local Character = t1.value8.Character
+
+        if Character then
+            local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+
+            if Humanoid then
+                Humanoid:MoveTo(Vector3.zero)
+            end
+        end
+
+        t1.value10("Auto Play", "OFF", 2)
+
+        return
+    end
+
+    local Character = t1.value8.Character
+
+    if not Character then
+        t1.value10("Auto Play", "No character!", 3)
+        t1.value12.AutoPlay = false
+
+        return
+    end
+
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+    local v360 = not Humanoid
+
+    if not v360 then
+        v360 = not HumanoidRootPart
+    end
+
+    if v360 then
+        t1.value10("Auto Play", "No character!", 3)
+        t1.value12.AutoPlay = false
+
+        return
+    end
+
+    t1.value76 = t1.value2.Heartbeat:Connect(function()
+        pcall(t1.value91)
+    end)
+    t1.value9(t1.value76)
+    task.spawn(t1.value92)
+    t1.value10("Auto Play", "ON", 2)
+end
+t1.value94 = {
+	"DODGE",
+	"250K",
+	"1KCCU"
+}
+t1.value95 = false
+function t1.value96()
+    if t1.value95 then
+        return
+    end
+
+    local ok, result = pcall(function()
+        return require(t1.value6:WaitForChild("Packages", 5):WaitForChild("safe-net", 5))
+    end)
+    local v363 = not ok
+
+    if not v363 then
+        v363 = not result
+    end
+
+    if v363 then
+        t1.value10("Redeem", "safe-net not found!", 3)
+
+        return
+    end
+
+    local v364 = result.get("RedeemCode")
+
+    if not v364 then
+        t1.value10("Redeem", "Remote not found!", 3)
+
+        return
+    end
+
+    for _, v in ipairs(t1.value94) do
+        local v367 = v
+
+        pcall(function()
+            v364:InvokeServer(v367)
+        end)
+        task.wait(1)
+    end
+
+    t1.value10("Redeem", "Codes redeemed!", 3)
+end
+local ScreenGui = Instance.new("ScreenGui")
+
+ScreenGui.Name = "BabisHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+getgenv().BabisHub = ScreenGui
+t1.value97 = Instance.new("Frame")
+t1.value97.Size = UDim2.new(0, 180, 0, 260)
+t1.value97.Position = UDim2.new(0, 20, 0.3, 0)
+t1.value97.BackgroundColor3 = Color3.fromRGB(15, 20, 30)
+t1.value97.BorderSizePixel = 0
+t1.value97.Active = true
+t1.value97.ClipsDescendants = true
+t1.value97.Parent = ScreenGui
+Instance.new("UICorner", t1.value97).CornerRadius = UDim.new(0, 10)
+
+local UIStroke = Instance.new("UIStroke", t1.value97)
+
+UIStroke.Color = Color3.fromRGB(0, 100, 200)
+UIStroke.Thickness = 1
+local ImageLabel = Instance.new("ImageLabel", t1.value97)
+
+ImageLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+ImageLabel.BackgroundTransparency = 1
+ImageLabel.Position = UDim2.new(0.5, 0, 0.5, 4)
+ImageLabel.Size = UDim2.new(1, 20, 1, 20)
+ImageLabel.ZIndex = -1
+ImageLabel.Image = "rbxassetid://5554236805"
+ImageLabel.ImageColor3 = Color3.fromRGB(0, 0, 0)
+ImageLabel.ImageTransparency = 0.6
+ImageLabel.ScaleType = Enum.ScaleType.Slice
+ImageLabel.SliceCenter = Rect.new(23, 23, 277, 277)
+
+local Frame = Instance.new("Frame", t1.value97)
+
+Frame.Size = UDim2.new(1, 0, 0, 24)
+Frame.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+Frame.BorderSizePixel = 0
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
+
+local Frame2 = Instance.new("Frame", Frame)
+
+Frame2.Size = UDim2.new(1, 0, 0, 10)
+Frame2.Position = UDim2.new(0, 0, 1, -10)
+Frame2.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+Frame2.BorderSizePixel = 0
+local Frame3 = Instance.new("Frame", Frame)
+
+Frame3.Size = UDim2.new(1, -30, 1, 0)
+Frame3.Position = UDim2.new(0, 8, 0, 0)
+Frame3.BackgroundTransparency = 1
+local TextLabel = Instance.new("TextLabel", Frame3)
+
+TextLabel.Size = UDim2.new(0, 50, 1, 0)
+TextLabel.Position = UDim2.new(0, 0, 0, 0)
+TextLabel.BackgroundTransparency = 1
+TextLabel.Text = "Babis"
+TextLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextLabel.Font = Enum.Font.GothamBlack
+TextLabel.TextSize = 16
+TextLabel.TextXAlignment = Enum.TextXAlignment.Left
+local TextLabel3 = Instance.new("TextLabel", Frame3)
+
+TextLabel3.Size = UDim2.new(0, 65, 0, 12)
+TextLabel3.Position = UDim2.new(0, 52, 0, 6)
+TextLabel3.BackgroundTransparency = 1
+TextLabel3.Text = "FREE VERSION"
+TextLabel3.TextColor3 = Color3.fromRGB(180, 210, 255)
+TextLabel3.Font = Enum.Font.GothamBold
+TextLabel3.TextSize = 8
+TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+t1.value98 = Instance.new("TextButton", Frame)
+t1.value98.Size = UDim2.new(0, 20, 0, 20)
+t1.value98.Position = UDim2.new(1, -24, 0, 2)
+t1.value98.BackgroundColor3 = Color3.fromRGB(0, 80, 160)
+t1.value98.Text = "-"
+t1.value98.TextColor3 = Color3.fromRGB(255, 255, 255)
+t1.value98.Font = Enum.Font.GothamBold
+t1.value98.TextSize = 14
+t1.value98.AutoButtonColor = false
+Instance.new("UICorner", t1.value98).CornerRadius = UDim.new(0, 4)
+
+local function v30(p65, p66)
+    local TextButton = Instance.new("TextButton")
+
+    TextButton.Size = UDim2.new(1, -12, 0, 28)
+    TextButton.Position = UDim2.new(0, 6, 0, p66)
+    TextButton.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+    TextButton.Text = ""
+    TextButton.TextColor3 = Color3.fromRGB(100, 100, 100)
+    TextButton.Font = Enum.Font.GothamBold
+    TextButton.TextSize = 13
+    TextButton.AutoButtonColor = false
+    TextButton.Parent = t1.value97
+    Instance.new("UICorner", TextButton).CornerRadius = UDim.new(0, 6)
+
+    local ImageLabel2 = Instance.new("ImageLabel", TextButton)
+
+    ImageLabel2.Name = "LockIcon"
+    ImageLabel2.Size = UDim2.new(0, 16, 0, 16)
+    ImageLabel2.Position = UDim2.new(0.5, -8, 0.5, -8)
+    ImageLabel2.BackgroundTransparency = 1
+    ImageLabel2.Image = "rbxassetid://113617763566572"
+    ImageLabel2.ImageColor3 = Color3.fromRGB(150, 150, 150)
+
+    local TextLabel4 = Instance.new("TextLabel", TextButton)
+
+    TextLabel4.Name = "Label"
+    TextLabel4.Size = UDim2.new(1, 0, 1, 0)
+    TextLabel4.BackgroundTransparency = 1
+    TextLabel4.Text = p65
+    TextLabel4.TextColor3 = Color3.fromRGB(80, 80, 80)
+    TextLabel4.Font = Enum.Font.GothamBold
+    TextLabel4.TextSize = 11
+    TextLabel4.TextTransparency = 0.4
+    TextButton.MouseEnter:Connect(function()
+        t1.value3:Create(TextButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+		}):Play()
+    end)
+    TextButton.MouseLeave:Connect(function()
+        t1.value3:Create(TextButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+		}):Play()
+    end)
+    TextButton.MouseButton1Click:Connect(function()
+        t1.value11(TextButton)
+        t1.value10("LOCKED", "Premium version only!", 3)
+    end)
+
+    return TextButton
+end
+function t1.value99(p67, p68, p69, p70)
+    p67:SetAttribute("Active", p69)
+
+    if p69 then
+        local value3 = t1.value3
+        local tweenInfo = TweenInfo.new(0.25)
+        local v379 = p70 or Color3.fromRGB(20, 60, 40)
+        local new2 = UDim2.new
+        local Create = value3.Create
+        local v382 = new2(1, -10, 0, 30)
+
+        Create(value3, p67, tweenInfo, {
+			BackgroundColor3 = v379,
+			Size = v382
+		}):Play()
+        t1.value3:Create(p68, TweenInfo.new(0.25), {
+			BackgroundColor3 = Color3.fromRGB(50, 220, 100)
+		}):Play()
+        p67.TextColor3 = Color3.fromRGB(255, 255, 255)
+        task.delay(0.15, function()
+            t1.value3:Create(p67, TweenInfo.new(0.2), {
+				Size = UDim2.new(1, -12, 0, 28)
+			}):Play()
+        end)
+
+        return
+    end
+
+    local value3 = t1.value3
+    local tweenInfo = TweenInfo.new(0.25)
+    local color3 = Color3.fromRGB(60, 25, 25)
+    local Create = value3.Create
+    local uDim2 = UDim2.new(1, -10, 0, 30)
+
+    Create(value3, p67, tweenInfo, {
+		BackgroundColor3 = color3,
+		Size = uDim2
+	}):Play()
+    t1.value3:Create(p68, TweenInfo.new(0.25), {
+		BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+	}):Play()
+    p67.TextColor3 = Color3.fromRGB(180, 180, 180)
+    task.delay(0.15, function()
+        t1.value3:Create(p67, TweenInfo.new(0.2), {
+			Size = UDim2.new(1, -12, 0, 28)
+		}):Play()
+    end)
+end
+local v31, v32 = (function(p71, p72)
+    local TextButton = Instance.new("TextButton")
+
+    TextButton.Size = UDim2.new(1, -12, 0, 28)
+    TextButton.Position = UDim2.new(0, 6, 0, p72)
+    TextButton.BackgroundColor3 = Color3.fromRGB(30, 35, 50)
+    TextButton.Text = p71
+    TextButton.TextColor3 = Color3.fromRGB(180, 180, 180)
+    TextButton.Font = Enum.Font.GothamBold
+    TextButton.TextSize = 13
+    TextButton.AutoButtonColor = false
+    TextButton.Parent = t1.value97
+    Instance.new("UICorner", TextButton).CornerRadius = UDim.new(0, 6)
+
+    local Frame4 = Instance.new("Frame", TextButton)
+
+    Frame4.Name = "StatusDot"
+    Frame4.Size = UDim2.new(0, 8, 0, 8)
+    Frame4.Position = UDim2.new(1, -16, 0.5, -4)
+    Frame4.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    Frame4.BorderSizePixel = 0
+    Instance.new("UICorner", Frame4).CornerRadius = UDim.new(1, 0)
+    TextButton.MouseEnter:Connect(function()
+        if not TextButton:GetAttribute("Active") then
+            t1.value3:Create(TextButton, TweenInfo.new(0.2), {
+				BackgroundColor3 = Color3.fromRGB(45, 55, 75)
+			}):Play()
+        end
+    end)
+    TextButton.MouseLeave:Connect(function()
+        if not TextButton:GetAttribute("Active") then
+            t1.value3:Create(TextButton, TweenInfo.new(0.2), {
+				BackgroundColor3 = Color3.fromRGB(30, 35, 50)
+			}):Play()
+        end
+    end)
+
+    return TextButton, Frame4
+end)("AUTO DODGE", 28)
+
+t1.value100 = v31
+t1.value101 = v32
+v30("AUTO WIN", 58)
+v30("ANTI ABILITIES", 88)
+v30("ESP BALL", 118)
+v30("AUTO PLAY", 148)
+t1.value102 = Instance.new("TextButton", t1.value97)
+t1.value102.Size = UDim2.new(1, -12, 0, 24)
+t1.value102.Position = UDim2.new(0, 6, 0, 180)
+t1.value102.BackgroundColor3 = Color3.fromRGB(40, 30, 60)
+t1.value102.Text = "REDEEM CODES"
+t1.value102.TextColor3 = Color3.fromRGB(200, 180, 255)
+t1.value102.Font = Enum.Font.GothamBold
+t1.value102.TextSize = 12
+t1.value102.AutoButtonColor = false
+Instance.new("UICorner", t1.value102).CornerRadius = UDim.new(0, 6)
+t1.value102.MouseEnter:Connect(function()
+    t1.value3:Create(t1.value102, TweenInfo.new(0.2), {
+		BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+	}):Play()
+end)
+t1.value102.MouseLeave:Connect(function()
+    t1.value3:Create(t1.value102, TweenInfo.new(0.2), {
+		BackgroundColor3 = Color3.fromRGB(40, 30, 60)
+	}):Play()
+end)
+t1.value103 = Instance.new("TextButton", t1.value97)
+t1.value103.Size = UDim2.new(0, 60, 0, 18)
+t1.value103.Position = UDim2.new(1, -68, 1, -22)
+t1.value103.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+t1.value103.Text = "DISCORD"
+t1.value103.TextColor3 = Color3.fromRGB(255, 255, 255)
+t1.value103.Font = Enum.Font.GothamBold
+t1.value103.TextSize = 8
+t1.value103.AutoButtonColor = false
+Instance.new("UICorner", t1.value103).CornerRadius = UDim.new(0, 4)
+t1.value103.MouseEnter:Connect(function()
+    t1.value3:Create(t1.value103, TweenInfo.new(0.15), {
+		BackgroundColor3 = Color3.fromRGB(110, 125, 255)
+	}):Play()
+end)
+t1.value103.MouseLeave:Connect(function()
+    t1.value3:Create(t1.value103, TweenInfo.new(0.15), {
+		BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+	}):Play()
+end)
+t1.value104 = Instance.new("ImageButton", ScreenGui)
+t1.value104.Size = UDim2.new(0, 40, 0, 40)
+t1.value104.Position = UDim2.new(0, 20, 0.3, 0)
+t1.value104.BackgroundTransparency = 1
+t1.value104.Image = "rbxassetid://111366604063459"
+t1.value104.ImageColor3 = Color3.fromRGB(255, 255, 255)
+t1.value104.Visible = false
+t1.value104.Active = true
+Instance.new("UICorner", t1.value104).CornerRadius = UDim.new(1, 0)
+
+local UIStroke2 = Instance.new("UIStroke", t1.value104)
+
+UIStroke2.Color = Color3.fromRGB(0, 100, 200)
+UIStroke2.Thickness = 2
+v7(t1.value97)
+v7(t1.value104)
+t1.value100.MouseButton1Click:Connect(function()
+    t1.value11(t1.value100)
+    t1.value12.AutoDodge = not t1.value12.AutoDodge
+    t1.value99(t1.value100, t1.value101, t1.value12.AutoDodge, Color3.fromRGB(60, 40, 20))
+    t1.value64(t1.value12.AutoDodge)
+end)
+t1.value102.MouseButton1Click:Connect(function()
+    t1.value11(t1.value102)
+    t1.value96()
+end)
+t1.value103.MouseButton1Click:Connect(function()
+    t1.value11(t1.value103)
+    pcall(function()
+        setclipboard("hunter.exe7133")
+    end)
+    t1.value10("DISCORD", "Copied!", 2)
+end)
+t1.value98.MouseEnter:Connect(function()
+    t1.value3:Create(t1.value98, TweenInfo.new(0.15), {
+		BackgroundColor3 = Color3.fromRGB(0, 110, 200)
+	}):Play()
+end)
+t1.value98.MouseLeave:Connect(function()
+    t1.value3:Create(t1.value98, TweenInfo.new(0.15), {
+		BackgroundColor3 = Color3.fromRGB(0, 80, 160)
+	}):Play()
+end)
+
+function t1.value105()
+    t1.value97.Visible = false
+    t1.value104.Visible = true
+    t1.value104.Size = UDim2.new(0, 0, 0, 0)
+    t1.value3:Create(t1.value104, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 40, 0, 40)
+	}):Play()
+end
+function t1.value106()
+    t1.value104.Visible = false
+    t1.value97.Visible = true
+    t1.value97.Size = UDim2.new(0, 170, 0, 220)
+    t1.value3:Create(t1.value97, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 180, 0, 260)
+	}):Play()
+end
+t1.value98.MouseButton1Click:Connect(t1.value105)
+t1.value104.MouseButton1Click:Connect(t1.value106)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then
+        return
+    end
+
+    if input.KeyCode == Enum.KeyCode.Insert then
+        if t1.value97.Visible then
+            t1.value105()
+
+            return
+        end
+
+        t1.value106()
+    end
+end)
+getgenv().BabisUnload = function()
+    t1.value12.AutoWin = false
+    t1.value12.AutoDodge = false
+    t1.value12.AntiAbilities = false
+    t1.value12.ESPBall = false
+    t1.value12.AutoPlay = false
+    v8(false)
+    t1.value64(false)
+    v20(false)
+    t1.value75(false)
+    t1.value93(false)
+
+    if getgenv().BabisConnections then
+        for _, v in ipairs(getgenv().BabisConnections) do
+            local v396 = v
+
+            pcall(function()
+                v396:Disconnect()
+            end)
+        end
+    end
+
+    if getgenv().BabisHub then
+        pcall(function()
+            getgenv().BabisHub:Destroy()
+        end)
+        getgenv().BabisHub = nil
+    end
+
+    if getgenv().BabisAutoWinPlatform then
+        pcall(function()
+            getgenv().BabisAutoWinPlatform:Destroy()
+        end)
+    end
+
+    if getgenv().BabisAntiKickHook then
+        pcall(function()
+            getgenv().BabisAntiKickHook()
+        end)
+    end
+
+    getgenv().BabisUnload = nil
+    print("[Babis] Hub unloaded!")
+end
+local PlayerGui2 = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local TweenService = game:GetService("TweenService")
+
+if getgenv().BabisWatermark then
+    pcall(function()
+        getgenv().BabisWatermark:Destroy()
+    end)
+end
+local ScreenGui2 = Instance.new("ScreenGui")
+
+ScreenGui2.Name = "BabisWatermark"
+ScreenGui2.ResetOnSpawn = false
+ScreenGui2.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui2.Parent = PlayerGui2
+getgenv().BabisWatermark = ScreenGui2
+local ImageLabel3 = Instance.new("ImageLabel")
+
+ImageLabel3.Name = "WatermarkIcon"
+ImageLabel3.Parent = ScreenGui2
+ImageLabel3.Size = UDim2.new(0, 180, 0, 70)
+ImageLabel3.Position = UDim2.new(0.5, -90, 0, 2)
+ImageLabel3.BackgroundTransparency = 1
+ImageLabel3.Image = "rbxassetid://108643925381011"
+ImageLabel3.ImageColor3 = Color3.new(1, 1, 1)
+ImageLabel3.ImageTransparency = 0.15
+ImageLabel3.ZIndex = 999
+local ImageLabel4 = Instance.new("ImageLabel", ImageLabel3)
+
+ImageLabel4.Name = "Glow"
+ImageLabel4.AnchorPoint = Vector2.new(0.5, 0.5)
+ImageLabel4.BackgroundTransparency = 1
+ImageLabel4.Position = UDim2.new(0.5, 0, 0.5, 0)
+ImageLabel4.Size = UDim2.new(1.3, 0, 1.6, 0)
+ImageLabel4.ZIndex = -1
+ImageLabel4.Image = "rbxassetid://5554236805"
+ImageLabel4.ImageColor3 = Color3.fromRGB(200, 200, 200)
+ImageLabel4.ImageTransparency = 0.75
+ImageLabel4.ScaleType = Enum.ScaleType.Slice
+ImageLabel4.SliceCenter = Rect.new(23, 23, 277, 277)
+TweenService:Create(ImageLabel3, TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+	ImageTransparency = 0.05
+}):Play()
+print("[Babis Watermark] Marca d'أ،gua ativada no topo! Cor natural, esticada, sem bordas amarelas.")
+getgenv().RemoveWatermark = function()
+    if getgenv().BabisWatermark then
+        pcall(function()
+            getgenv().BabisWatermark:Destroy()
+        end)
+        getgenv().BabisWatermark = nil
+        print("[Babis Watermark] Removida!")
+    end
+end
