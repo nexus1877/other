@@ -10,36 +10,8 @@ local PlayerMouse = Player:GetMouse()
 
 local oxygenlib = {
     Themes = {
-
-        Darker = {
-            ["Color Hub 1"] = ColorSequence.new({
-                ColorSequenceKeypoint.new(0.00, Color3.fromRGB(15, 15, 15)),
-                ColorSequenceKeypoint.new(0.50, Color3.fromRGB(40, 40, 40)),
-                ColorSequenceKeypoint.new(1.00, Color3.fromRGB(15, 15, 15))
-            }),
-
-            ["Color Hub 2"] = Color3.fromRGB(0, 0, 0),
-            ["Color Stroke"] = Color3.fromRGB(25, 25, 25),
-            ["Color Theme"] = Color3.fromRGB(255, 0, 0),
-
-            ["Color Text"] = Color3.fromRGB(255, 255, 255),
-            ["Color Dark Text"] = Color3.fromRGB(255, 255, 255)
-        },
-
-        Dark = {
-            ["Color Hub 1"] = ColorSequence.new({
-                ColorSequenceKeypoint.new(0.00, Color3.fromRGB(15, 15, 15)),
-                ColorSequenceKeypoint.new(0.50, Color3.fromRGB(40, 40, 40)),
-                ColorSequenceKeypoint.new(1.00, Color3.fromRGB(15, 15, 15))
-            }),
-
-            ["Color Hub 2"] = Color3.fromRGB(0, 0, 0),
-            ["Color Stroke"] = Color3.fromRGB(30, 30, 30),
-            ["Color Theme"] = Color3.fromRGB(255, 0, 0),
-
-            ["Color Text"] = Color3.fromRGB(255, 255, 255),
-            ["Color Dark Text"] = Color3.fromRGB(255, 255, 255)
-        },
+        Darker = true,
+        Dark = true
     },
 
 
@@ -49,12 +21,7 @@ local oxygenlib = {
 	Save = {
     UISize = {550, 380},
     TabSize = 160,
-    Theme = "Dark",
-    AccentColor = {255, 0, 0},
-    Particles = true,
-    ClickSound = true,
-    HideKeybind = true,
-    Rainbow = false
+    Theme = "Dark"
  },
 	Settings = {},
 	Connection = {},
@@ -887,6 +854,69 @@ local oxygenlib = {
 	end)()
 }
 
+oxygenlib.DefaultAccent = Color3.fromRGB(0, 195, 255)
+oxygenlib.ThemeHooks = {}
+oxygenlib.Save.Options = {
+	Particles = true,
+	Sounds = true,
+	Ripple = true,
+	HUD = true,
+	Rainbow = false,
+	BorderAnim = true,
+	KeybindHide = true,
+	HideKey = "RightControl"
+}
+
+local function OxyBuildTheme(Accent, StrokeC)
+	local R, G, B = Accent.R, Accent.G, Accent.B
+	return {
+		["Color Hub 1"] = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.00, Color3.new(R * 0.22, G * 0.22, B * 0.22)),
+			ColorSequenceKeypoint.new(0.50, Color3.new(R * 0.05, G * 0.05, B * 0.05)),
+			ColorSequenceKeypoint.new(1.00, Color3.new(R * 0.22, G * 0.22, B * 0.22))
+		}),
+		["Color Hub 2"] = Color3.new(R * 0.06, G * 0.06, B * 0.06),
+		["Color Stroke"] = StrokeC,
+		["Color Theme"] = Accent,
+		["Color Text"] = Color3.fromRGB(255, 255, 255),
+		["Color Dark Text"] = Color3.fromRGB(235, 235, 235)
+	}
+end
+
+local function OxyVerifyTheme(Name)
+	return Name == "Dark" or Name == "Darker"
+end
+
+local function OxyLoadConfig()
+	if not writefile or not readfile or not isfile then return end
+	local Ok, Exists = pcall(isfile, "OxygenLib_Config.json")
+	if not Ok or not Exists then return end
+	local Ok2, Data = pcall(function()
+		return HttpService:JSONDecode(readfile("OxygenLib_Config.json"))
+	end)
+	if Ok2 and type(Data) == "table" then
+		if rawget(Data, "UISize") then oxygenlib.Save.UISize = Data.UISize end
+		if rawget(Data, "TabSize") then oxygenlib.Save.TabSize = Data.TabSize end
+		if rawget(Data, "Theme") and OxyVerifyTheme(Data.Theme) then oxygenlib.Save.Theme = Data.Theme end
+		if rawget(Data, "Accent") and type(Data.Accent) == "table" then
+			oxygenlib.DefaultAccent = Color3.new(tonumber(Data.Accent[1]) or 0, tonumber(Data.Accent[2]) or 0, tonumber(Data.Accent[3]) or 0)
+		end
+		if rawget(Data, "Options") and type(Data.Options) == "table" then
+			for K, V in pairs(Data.Options) do
+				oxygenlib.Save.Options[K] = V
+			end
+		end
+	end
+	local A = oxygenlib.DefaultAccent
+	if A.R + A.G + A.B < 0.15 then
+		oxygenlib.DefaultAccent = Color3.fromRGB(0, 195, 255)
+	end
+end
+OxyLoadConfig()
+
+oxygenlib.Themes.Darker = OxyBuildTheme(oxygenlib.DefaultAccent, Color3.fromRGB(40, 40, 45))
+oxygenlib.Themes.Dark = OxyBuildTheme(oxygenlib.DefaultAccent, Color3.fromRGB(30, 30, 34))
+
 local ViewportSize = workspace.CurrentCamera.ViewportSize
 local UIScale = ViewportSize.Y / 450
 
@@ -939,24 +969,6 @@ local SetProps, SetChildren, InsertTheme, Create do
 		return new
 	end
 
-	local function Save(file)
-		if readfile and isfile and isfile(file) then
-			local decode = HttpService:JSONDecode(readfile(file))
-
-			if type(decode) == "table" then
-				if rawget(decode, "UISize") then oxygenlib.Save["UISize"] = decode["UISize"] end
-				if rawget(decode, "TabSize") then oxygenlib.Save["TabSize"] = decode["TabSize"] end
-				if rawget(decode, "Theme") and (decode["Theme"] == "Dark" or decode["Theme"] == "Darker") then oxygenlib.Save["Theme"] = decode["Theme"] end
-				if rawget(decode, "AccentColor") and type(decode["AccentColor"]) == "table" and #decode["AccentColor"] == 3 then oxygenlib.Save["AccentColor"] = decode["AccentColor"] end
-				if rawget(decode, "Particles") ~= nil then oxygenlib.Save["Particles"] = decode["Particles"] end
-				if rawget(decode, "ClickSound") ~= nil then oxygenlib.Save["ClickSound"] = decode["ClickSound"] end
-				if rawget(decode, "HideKeybind") ~= nil then oxygenlib.Save["HideKeybind"] = decode["HideKeybind"] end
-				if rawget(decode, "Rainbow") ~= nil then oxygenlib.Save["Rainbow"] = decode["Rainbow"] end
-			end
-		end
-	end
-
-	pcall(Save, "Oxygen Library.json")
 end
 
 local Funcs = {} do
@@ -980,14 +992,13 @@ local Funcs = {} do
 	end
 
 	function Funcs:ToggleParent(Obj, Bool, Parent)
-		if Bool == true then
-			Obj.Parent = Parent
-		elseif Bool == false then
-			Obj.Parent = nil
+		if Bool ~= nil then
+			Obj.Parent = Bool and Parent or nil
 		else
-			Obj.Parent = Obj.Parent and nil or Parent
+			Obj.Parent = not Obj.Parent and Parent or nil
 		end
 	end
+
 
 	function Funcs:GetConnectionFunctions(ConnectedFuncs, func)
 		local Connected = { Function = func, Connected = true }
@@ -1077,28 +1088,40 @@ local GetFlag, SetFlag, CheckFlag do
 		end
 	end
 
-	local db
+	local SaveJob = 0
 	Connection.FlagsChanged:Connect(function(Flag, Value)
 		local ScriptFile = Settings.ScriptFile
-		if not db and ScriptFile and writefile then
-			db=true;task.wait(0.1);db=false
-
-			local Success, Encoded = pcall(function()
-				return HttpService:JSONEncode(Flags)
-			end)
-
-			if Success then
-				local Success = pcall(writefile, ScriptFile, Encoded)
-				if Success then
-					Connection:FireConnection("FileSaved", "Script-Flags", ScriptFile, Encoded)
+		if ScriptFile and writefile then
+			SaveJob = SaveJob + 1
+			local MyJob = SaveJob
+			task.delay(0.4, function()
+				if MyJob ~= SaveJob then return end
+				local Safe = {}
+				for K, V in pairs(Flags) do
+					if typeof(V) == "Color3" then
+						Safe[K] = {__color = true, R = V.R, G = V.G, B = V.B}
+					else
+						Safe[K] = V
+					end
 				end
-			end
+				local Ok, Encoded = pcall(function()
+					return HttpService:JSONEncode(Safe)
+				end)
+				if Ok then
+					local WOk = pcall(writefile, ScriptFile, Encoded)
+					if WOk then
+						Connection:FireConnection("FileSaved", "Script-Flags", ScriptFile, Encoded)
+					end
+				end
+			end)
 		end
 	end)
+
 end
 
 local ScreenGui = Create("ScreenGui", CoreGui, {
-	Name = "Oxygen Library V1",
+	Name = "Oxygen Library",
+		ResetOnSpawn = false,
 }, {
 	Create("UIScale", {
 		Scale = UIScale,
@@ -1107,10 +1130,12 @@ local ScreenGui = Create("ScreenGui", CoreGui, {
 })
 local ClickSound = Instance.new("Sound", ScreenGui)
 ClickSound.SoundId = "rbxassetid://1412830636"
-ClickSound.Volume = oxygenlib.Save.ClickSound == false and 0 or 0.5
+ClickSound.Volume = 0.5
 
 local function PlaySound()
-    ClickSound:Play()
+	if oxygenlib.Save.Options.Sounds == false then return end
+	ClickSound.PlaybackSpeed = 1 + (math.random() - 0.5) * 0.18
+	ClickSound:Play()
 end
 
 task.spawn(function()
@@ -1155,7 +1180,9 @@ local function CreateTween(Configs)
 	local NewVal = Configs[3] or Configs.NewVal
 	local Time = Configs[4] or Configs.Time or 0.5
 	local TweenWait = Configs[5] or Configs.wait or false
-	local TweenInfo = TweenInfo.new(Time, Enum.EasingStyle.Quint)
+	local Style = Configs[6] or Configs.Style or Enum.EasingStyle.Quint
+	local Direction = Configs[7] or Configs.Direction or Enum.EasingDirection.Out
+	local TweenInfo = TweenInfo.new(Time, Style, Direction)
 
 	local Tween = TweenService:Create(Instance, TweenInfo, {[Prop] = NewVal})
 	Tween:Play()
@@ -1164,6 +1191,7 @@ local function CreateTween(Configs)
 	end
 	return Tween
 end
+
 
 local function MakeDrag(Instance)
 	task.spawn(function()
@@ -1201,13 +1229,6 @@ local function MakeDrag(Instance)
 	return Instance
 end
 
-local function VerifyTheme(Theme)
-	for name,_ in pairs(oxygenlib.Themes) do
-		if name == Theme then
-			return true
-		end
-	end
-end
 
 local function SaveJson(FileName, save)
 	if writefile then
@@ -1217,9 +1238,6 @@ local function SaveJson(FileName, save)
 end
 
 local Theme = oxygenlib.Themes[oxygenlib.Save.Theme]
-if type(oxygenlib.Save.AccentColor) == "table" and #oxygenlib.Save.AccentColor == 3 then
-	Theme["Color Theme"] = Color3.fromRGB(unpack(oxygenlib.Save.AccentColor))
-end
 
 local function AddEle(Name, Func)
 	oxygenlib.Elements[Name] = Func
@@ -1253,7 +1271,8 @@ AddEle("Button", function(parent, props, ...)
 		Text = "",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Theme["Color Hub 2"],
-		AutoButtonColor = false
+		AutoButtonColor = false,
+		ClipsDescendants = true
 	}), props), "Frame")
 
 	New.MouseEnter:Connect(function()
@@ -1262,11 +1281,32 @@ AddEle("Button", function(parent, props, ...)
 	New.MouseLeave:Connect(function()
 		CreateTween({New, "BackgroundTransparency", 0, 0.15})
 	end)
+	New.Activated:Connect(function()
+		if oxygenlib.Save.Options.Ripple ~= false then
+			task.spawn(function()
+				local Target = math.max(New.AbsoluteSize.X, New.AbsoluteSize.Y) * 1.4 / UIScale
+				local Circle = Create("Frame", New, {
+					Size = UDim2.fromOffset(0, 0),
+					Position = UDim2.fromScale(0.5, 0.5),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundColor3 = Theme["Color Theme"],
+					BackgroundTransparency = 0.45,
+					BorderSizePixel = 0,
+					ZIndex = 5
+				})
+				Make("Corner", Circle, UDim.new(1, 0))
+				CreateTween({Circle, "Size", UDim2.fromOffset(Target, Target), 0.45})
+				CreateTween({Circle, "BackgroundTransparency", 1, 0.45, true})
+				Circle:Destroy()
+			end)
+		end
+	end)
 	if args[1] then
 		New.Activated:Connect(args[1])
 	end
 	return New
 end)
+
 
 AddEle("Gradient", function(parent, props, ...)
 	local args = {...}
@@ -1312,7 +1352,7 @@ local function ButtonFrame(Instance, Title, Description, HolderSize)
 		Name = "Option"
 	})Make("Corner", Frame, UDim.new(0, 6))
 
-	LabelHolder = Create("Frame", Frame, {
+	local LabelHolder = Create("Frame", Frame, {
 		AutomaticSize = "Y",
 		BackgroundTransparency = 1,
 		Size = HolderSize,
@@ -1372,6 +1412,481 @@ local function GetColor(Instance)
 	return ""
 end
 
+local OxySavePending = false
+local function OxySaveConfig()
+	local Payload = {
+		UISize = oxygenlib.Save.UISize,
+		TabSize = oxygenlib.Save.TabSize,
+		Theme = oxygenlib.Save.Theme,
+		Accent = { oxygenlib.DefaultAccent.R, oxygenlib.DefaultAccent.G, oxygenlib.DefaultAccent.B },
+		Options = oxygenlib.Save.Options
+	}
+	local Ok, Encoded = pcall(function()
+		return HttpService:JSONEncode(Payload)
+	end)
+	if Ok and writefile then
+		pcall(writefile, "OxygenLib_Config.json", Encoded)
+	end
+end
+
+local function OxyQueueSave()
+	if OxySavePending then return end
+	OxySavePending = true
+	task.delay(0.6, function()
+		OxySavePending = false
+		OxySaveConfig()
+	end)
+end
+
+local function OxyApplyAccent(NewColor, Animated)
+	oxygenlib.DefaultAccent = NewColor
+	oxygenlib.Themes.Dark = OxyBuildTheme(NewColor, Color3.fromRGB(30, 30, 34))
+	oxygenlib.Themes.Darker = OxyBuildTheme(NewColor, Color3.fromRGB(40, 40, 45))
+	Theme = oxygenlib.Themes[oxygenlib.Save.Theme] or oxygenlib.Themes.Dark
+
+	local T = Theme
+	for _, Val in pairs(oxygenlib.Instances) do
+		local Inst, Type = Val.Instance, Val.Type
+		pcall(function()
+			if Type == "Gradient" then
+				if Animated then
+					CreateTween({Inst, "Color", T["Color Hub 1"], 0.35})
+				else
+					Inst.Color = T["Color Hub 1"]
+				end
+			elseif Type == "Frame" then
+				if Animated then
+					CreateTween({Inst, "BackgroundColor3", T["Color Hub 2"], 0.35})
+				else
+					Inst.BackgroundColor3 = T["Color Hub 2"]
+				end
+			elseif Type == "Stroke" then
+				if Animated then
+					CreateTween({Inst, GetColor(Inst), T["Color Stroke"], 0.35})
+				else
+					Inst[GetColor(Inst)] = T["Color Stroke"]
+				end
+			elseif Type == "Theme" then
+				if Animated then
+					CreateTween({Inst, GetColor(Inst), NewColor, 0.35})
+				else
+					Inst[GetColor(Inst)] = NewColor
+				end
+			elseif Type == "ScrollBar" then
+				if Animated then
+					CreateTween({Inst, GetColor(Inst), NewColor, 0.35})
+				else
+					Inst[GetColor(Inst)] = NewColor
+				end
+			end
+		end)
+	end
+
+	for _, Hook in pairs(oxygenlib.ThemeHooks) do
+		pcall(Hook, NewColor)
+	end
+
+	Connection:FireConnection("ThemeChanged", oxygenlib.Save.Theme)
+end
+
+function oxygenlib:SetThemeColor(NewColor)
+	if typeof(NewColor) ~= "Color3" then return end
+	OxyApplyAccent(NewColor, true)
+	OxyQueueSave()
+end
+
+function oxygenlib:SetThemeColorInstant(NewColor)
+	if typeof(NewColor) ~= "Color3" then return end
+	OxyApplyAccent(NewColor, false)
+end
+
+function oxygenlib:GetThemeColor()
+	local T = oxygenlib.Themes[oxygenlib.Save.Theme]
+	return T and T["Color Theme"] or oxygenlib.DefaultAccent
+end
+
+local NotifyGui = false
+function oxygenlib:Notify(Configs)
+	Configs = type(Configs) == "table" and Configs or {}
+	local NTitle = Configs[1] or Configs.Title or "Notification"
+	local NDesc = Configs[2] or Configs.Text or Configs.Desc or ""
+	local NTime = tonumber(Configs[3] or Configs.Time or Configs.Duration) or 4
+	local NIcon = oxygenlib:GetIcon(Configs.Icon or "bell")
+
+	if not NotifyGui or not NotifyGui.Parent then
+		NotifyGui = Create("Frame", ScreenGui, {
+			Name = "OxygenNotify",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(265, 420),
+			Position = UDim2.new(1, -12, 0, 12),
+			AnchorPoint = Vector2.new(1, 0)
+		}, {
+			Create("UIListLayout", {
+				Padding = UDim.new(0, 8),
+				SortOrder = "LayoutOrder",
+				HorizontalAlignment = "Right"
+			})
+		})
+	end
+
+	local Toast = Create("Frame", NotifyGui, {
+		Size = UDim2.new(0, 250, 0, 58),
+		AutomaticSize = "Y",
+		BackgroundColor3 = Theme["Color Hub 2"],
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		Name = "Toast"
+	})
+	Make("Corner", Toast, UDim.new(0, 10))
+	Make("Gradient", Toast, {Rotation = 115})
+	local ToastStroke = InsertTheme(Create("UIStroke", Toast, {
+		Color = Theme["Color Theme"],
+		Thickness = 1,
+		Transparency = 0.35,
+		ApplyStrokeMode = "Border"
+	}), "Theme")
+
+	local ToastIcon = InsertTheme(Create("ImageLabel", Toast, {
+		Size = UDim2.fromOffset(16, 16),
+		Position = UDim2.fromOffset(12, 10),
+		Image = NIcon or "",
+		ImageColor3 = Theme["Color Theme"],
+		BackgroundTransparency = 1
+	}), "Theme")
+
+	local ToastTitle = InsertTheme(Create("TextLabel", Toast, {
+		Position = UDim2.fromOffset(36, 6),
+		Size = UDim2.new(1, -46, 0, 16),
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextXAlignment = "Left",
+		TextColor3 = Theme["Color Text"],
+		BackgroundTransparency = 1,
+		Text = NTitle,
+		TextTruncate = "AtEnd"
+	}), "Text")
+
+	local ToastDesc = InsertTheme(Create("TextLabel", Toast, {
+		Position = UDim2.fromOffset(36, 24),
+		Size = UDim2.new(1, -46, 0, 0),
+		AutomaticSize = "Y",
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		TextXAlignment = "Left",
+		TextYAlignment = "Top",
+		TextWrapped = true,
+		TextColor3 = Theme["Color Dark Text"],
+		BackgroundTransparency = 1,
+		Text = NDesc,
+		RichText = true
+	}), "DarkText")
+
+	local BarHolder = Create("Frame", Toast, {
+		Position = UDim2.new(0, 10, 1, -5),
+		Size = UDim2.new(1, -20, 0, 2),
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundTransparency = 1
+	})
+	local ToastBar = Create("Frame", BarHolder, {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme["Color Theme"],
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0
+	})
+	Make("Corner", ToastBar, UDim.new(1, 0))
+
+	local ToastScale = Create("UIScale", Toast, {Scale = 0.7})
+	CreateTween({ToastScale, "Scale", 1, 0.35, false, Enum.EasingStyle.Back})
+	CreateTween({Toast, "BackgroundTransparency", 0.06, 0.3})
+	CreateTween({ToastTitle, "TextTransparency", 0, 0.3})
+	CreateTween({ToastDesc, "TextTransparency", 0, 0.3})
+	CreateTween({ToastIcon, "ImageTransparency", 0, 0.3})
+	CreateTween({ToastBar, "BackgroundTransparency", 0.25, 0.3})
+
+	task.spawn(function()
+		CreateTween({ToastBar, "Size", UDim2.fromScale(0, 1), NTime, true})
+		CreateTween({ToastScale, "Scale", 0.75, 0.2})
+		CreateTween({Toast, "BackgroundTransparency", 1, 0.2})
+		CreateTween({ToastTitle, "TextTransparency", 1, 0.2})
+		CreateTween({ToastDesc, "TextTransparency", 1, 0.2})
+		CreateTween({ToastIcon, "ImageTransparency", 1, 0.2})
+		CreateTween({ToastStroke, "Transparency", 1, 0.2, true})
+		Toast:Destroy()
+	end)
+
+	local ToastAPI = {}
+	function ToastAPI:Destroy()
+		Toast:Destroy()
+	end
+	return ToastAPI
+end
+
+function oxygenlib:OpenColorPicker(StartColor, OnChange, OnDone)
+	if ScreenGui:FindFirstChild("OxygenColorPicker") then return end
+
+	StartColor = typeof(StartColor) == "Color3" and StartColor or oxygenlib:GetThemeColor()
+	local H, S, V = Color3.toHSV(StartColor)
+
+	local Picker = Create("Frame", ScreenGui, {
+		Name = "OxygenColorPicker",
+		Size = UDim2.fromOffset(250, 330),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Theme["Color Hub 2"],
+		BorderSizePixel = 0,
+		Active = true
+	})
+	Make("Corner", Picker, UDim.new(0, 12))
+	Make("Stroke", Picker)
+	Make("Gradient", Picker, {Rotation = 115})
+
+	local PScale = Create("UIScale", Picker, {Scale = 0.8})
+	CreateTween({PScale, "Scale", 1, 0.3, false, Enum.EasingStyle.Back})
+
+	InsertTheme(Create("TextLabel", Picker, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -50, 0, 18),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextXAlignment = "Left",
+		TextColor3 = Theme["Color Text"],
+		Text = "Color Picker | اختار لونك"
+	}), "Text")
+
+	local CloseX = Create("ImageButton", Picker, {
+		Size = UDim2.fromOffset(18, 18),
+		Position = UDim2.new(1, -10, 0, 8),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		Image = oxygenlib:GetIcon("x"),
+		ImageColor3 = Theme["Color Dark Text"]
+	})
+
+	local Preview = Create("Frame", Picker, {
+		Position = UDim2.fromOffset(14, 32),
+		Size = UDim2.new(1, -28, 0, 26),
+		BackgroundColor3 = StartColor,
+		BorderSizePixel = 0
+	})
+	Make("Corner", Preview, UDim.new(0, 8))
+	Make("Stroke", Preview)
+
+	local HexLabel = InsertTheme(Create("TextLabel", Preview, {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = "#FFFFFF"
+	}), "Text")
+	Create("UIStroke", HexLabel, {Color = Color3.new(0, 0, 0), Thickness = 1.4, Transparency = 0.35})
+
+	local Sliders = {}
+
+	local function CurrentColor()
+		return Color3.fromHSV(H, S, V)
+	end
+
+	local function UpdateVisuals()
+		local C = CurrentColor()
+		Preview.BackgroundColor3 = C
+		HexLabel.Text = string.format("#%02X%02X%02X", math.floor(C.R * 255 + 0.5), math.floor(C.G * 255 + 0.5), math.floor(C.B * 255 + 0.5))
+	end
+
+	local function MakeMiniSlider(YPos, LabelText, RainbowBar, Default, OnMove)
+		local Holder = Create("Frame", Picker, {
+			Position = UDim2.new(0, 14, 0, YPos),
+			Size = UDim2.new(1, -28, 0, 30),
+			BackgroundTransparency = 1
+		})
+		InsertTheme(Create("TextLabel", Holder, {
+			Size = UDim2.new(1, 0, 0, 12),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 10,
+			TextXAlignment = "Left",
+			TextColor3 = Theme["Color Dark Text"],
+			Text = LabelText
+		}), "DarkText")
+
+		local Bar = Create("TextButton", Holder, {
+			Position = UDim2.new(0, 0, 0, 15),
+			Size = UDim2.new(1, 0, 0, 12),
+			BackgroundColor3 = Color3.fromRGB(18, 18, 22),
+			Text = "",
+			AutoButtonColor = false,
+			BorderSizePixel = 0
+		})
+		Make("Corner", Bar, UDim.new(0, 6))
+		Make("Stroke", Bar)
+
+		if RainbowBar then
+			Create("UIGradient", Bar, {
+				Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0.00, Color3.fromHSV(0, 1, 1)),
+					ColorSequenceKeypoint.new(0.15, Color3.fromHSV(0.15, 1, 1)),
+					ColorSequenceKeypoint.new(0.30, Color3.fromHSV(0.30, 1, 1)),
+					ColorSequenceKeypoint.new(0.45, Color3.fromHSV(0.45, 1, 1)),
+					ColorSequenceKeypoint.new(0.60, Color3.fromHSV(0.60, 1, 1)),
+					ColorSequenceKeypoint.new(0.75, Color3.fromHSV(0.75, 1, 1)),
+					ColorSequenceKeypoint.new(0.90, Color3.fromHSV(0.90, 1, 1)),
+					ColorSequenceKeypoint.new(1.00, Color3.fromHSV(1, 1, 1))
+				}),
+				Rotation = 0
+			})
+		end
+
+		local Fill = Create("Frame", Bar, {
+			Size = UDim2.fromScale(Default, 1),
+			BackgroundColor3 = Theme["Color Theme"],
+			BackgroundTransparency = RainbowBar and 1 or 0.35,
+			BorderSizePixel = 0
+		})
+		Make("Corner", Fill, UDim.new(0, 6))
+
+		local Knob = Create("Frame", Bar, {
+			Size = UDim2.fromOffset(4, 16),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(Default, 0.5),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BorderSizePixel = 0,
+			ZIndex = 3
+		})
+		Make("Corner", Knob, UDim.new(1, 0))
+
+		local Dragging = false
+		local function Apply(X)
+			if not Bar.Parent then return end
+			local Rel = math.clamp((X - Bar.AbsolutePosition.X) / math.max(Bar.AbsoluteSize.X, 1), 0, 1)
+			Knob.Position = UDim2.fromScale(Rel, 0.5)
+			Fill.Size = UDim2.fromScale(Rel, 1)
+			OnMove(Rel)
+		end
+
+		Bar.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Dragging = true
+				Apply(Input.Position.X)
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(Input)
+			if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+				Apply(Input.Position.X)
+			end
+		end)
+		UserInputService.InputEnded:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Dragging = false
+			end
+		end)
+
+		return {
+			Set = function(Val)
+				Knob.Position = UDim2.fromScale(math.clamp(Val, 0, 1), 0.5)
+				Fill.Size = UDim2.fromScale(math.clamp(Val, 0, 1), 1)
+			end
+		}
+	end
+
+	local function FireChange()
+		UpdateVisuals()
+		if OnChange then
+			pcall(OnChange, CurrentColor())
+		end
+	end
+
+	table.insert(Sliders, MakeMiniSlider(64, "Hue | درجة اللون", true, H, function(Val)
+		H = Val
+		FireChange()
+	end))
+	table.insert(Sliders, MakeMiniSlider(98, "Saturation | التشبع", false, S, function(Val)
+		S = Val
+		FireChange()
+	end))
+	table.insert(Sliders, MakeMiniSlider(132, "Brightness | السطوع", false, V, function(Val)
+		V = Val
+		FireChange()
+	end))
+
+	local PresetsRow = Create("Frame", Picker, {
+		Position = UDim2.new(0, 14, 0, 172),
+		Size = UDim2.new(1, -28, 0, 24),
+		BackgroundTransparency = 1
+	}, {
+		Create("UIListLayout", {
+			Padding = UDim.new(0, 5),
+			FillDirection = "Horizontal",
+			VerticalAlignment = "Center"
+		})
+	})
+
+	local Presets = {
+		Color3.fromRGB(0, 195, 255),
+		Color3.fromRGB(255, 64, 64),
+		Color3.fromRGB(64, 255, 128),
+		Color3.fromRGB(170, 85, 255),
+		Color3.fromRGB(255, 145, 0),
+		Color3.fromRGB(255, 84, 176),
+		Color3.fromRGB(64, 120, 255),
+		Color3.fromRGB(235, 235, 235)
+	}
+
+	for _, C in ipairs(Presets) do
+		local Sw = Create("TextButton", PresetsRow, {
+			Size = UDim2.fromOffset(23, 23),
+			BackgroundColor3 = C,
+			Text = "",
+			AutoButtonColor = false,
+			BorderSizePixel = 0
+		})
+		Make("Corner", Sw, UDim.new(0, 6))
+		Make("Stroke", Sw)
+		Sw.Activated:Connect(function()
+			H, S, V = Color3.toHSV(C)
+			Sliders[1].Set(H)
+			Sliders[2].Set(S)
+			Sliders[3].Set(V)
+			FireChange()
+		end)
+	end
+
+	local ApplyBtn = Create("TextButton", Picker, {
+		Position = UDim2.new(0, 14, 1, -34),
+		Size = UDim2.new(1, -28, 0, 24),
+		BackgroundColor3 = Theme["Color Theme"],
+		Text = "تطبيق اللون | Apply",
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(0, 0, 0),
+		BorderSizePixel = 0,
+		AutoButtonColor = false
+	})
+	Make("Corner", ApplyBtn, UDim.new(0, 8))
+
+	UpdateVisuals()
+
+	local Done = false
+	local function Close()
+		if Done then return end
+		Done = true
+		if OnDone then
+			pcall(OnDone, CurrentColor())
+		end
+		CreateTween({PScale, "Scale", 0.8, 0.15, true})
+		Picker:Destroy()
+	end
+
+	CloseX.Activated:Connect(Close)
+	ApplyBtn.Activated:Connect(Close)
+
+	local PickerAPI = {}
+	function PickerAPI:Close()
+		Close()
+	end
+	return PickerAPI
+end
+
 function oxygenlib:GetIcon(index)
 	if type(index) ~= "string" or index:find("rbxassetid://") or #index == 0 then
 		return index
@@ -1384,7 +1899,7 @@ function oxygenlib:GetIcon(index)
 	  return self.Icons[index]
 	end
 
-	for Name, Icon in self.Icons do
+	for Name, Icon in pairs(self.Icons) do
 		if Name == index then
 			return Icon
 		elseif not firstMatch and Name:find(index, 1, true) then
@@ -1396,31 +1911,39 @@ function oxygenlib:GetIcon(index)
 end
 
 function oxygenlib:SetTheme(NewTheme)
-	if not VerifyTheme(NewTheme) then return end
+	if not OxyVerifyTheme(NewTheme) then return end
 
 	oxygenlib.Save.Theme = NewTheme
-	SaveJson("Oxygen Library.json", oxygenlib.Save)
 	Theme = oxygenlib.Themes[NewTheme]
+	OxyQueueSave()
+
+	Connection:FireConnection("ThemeChanging", NewTheme)
+
+	local T = Theme
+	for _, Val in pairs(oxygenlib.Instances) do
+		local Inst, Type = Val.Instance, Val.Type
+		pcall(function()
+			if Type == "Gradient" then
+				CreateTween({Inst, "Color", T["Color Hub 1"], 0.35})
+			elseif Type == "Frame" then
+				CreateTween({Inst, "BackgroundColor3", T["Color Hub 2"], 0.35})
+			elseif Type == "Stroke" then
+				CreateTween({Inst, GetColor(Inst), T["Color Stroke"], 0.35})
+			elseif Type == "Theme" then
+				CreateTween({Inst, GetColor(Inst), T["Color Theme"], 0.35})
+			elseif Type == "Text" then
+				CreateTween({Inst, GetColor(Inst), T["Color Text"], 0.35})
+			elseif Type == "DarkText" then
+				CreateTween({Inst, GetColor(Inst), T["Color Dark Text"], 0.35})
+			elseif Type == "ScrollBar" then
+				CreateTween({Inst, GetColor(Inst), T["Color Theme"], 0.35})
+			end
+		end)
+	end
 
 	Connection:FireConnection("ThemeChanged", NewTheme)
-	table.foreach(oxygenlib.Instances, function(_,Val)
-		if Val.Type == "Gradient" then
-			Val.Instance.Color = Theme["Color Hub 1"]
-		elseif Val.Type == "Frame" then
-			Val.Instance.BackgroundColor3 = Theme["Color Hub 2"]
-		elseif Val.Type == "Stroke" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Stroke"]
-		elseif Val.Type == "Theme" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Theme"]
-		elseif Val.Type == "Text" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Text"]
-		elseif Val.Type == "DarkText" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Dark Text"]
-		elseif Val.Type == "ScrollBar" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Theme"]
-		end
-	end)
 end
+
 
 function oxygenlib:SetScale(NewScale)
 	NewScale = ViewportSize.Y / math.clamp(NewScale, 300, 2000)
@@ -1428,10 +1951,10 @@ function oxygenlib:SetScale(NewScale)
 end
 
 function oxygenlib:MakeWindow(Configs)
-	local WTitle = Configs[1] or Configs.Name or Configs.Title or "Oxygen Library V5"
-	local WMiniText = Configs[2] or Configs.SubTitle or "by : oxygen"
+	local WTitle = Configs[1] or Configs.Name or Configs.Title or "Oxygen Library"
+	local WMiniText = Configs[2] or Configs.SubTitle or "by : Oxygen"
 
-	Settings.ScriptFile = Configs[3] or Configs.SaveFolder or false
+	Settings.ScriptFile = Configs[3] or Configs.SaveFolder or "OxygenLib_Flags.json"
 
 	local function LoadFile()
 		local File = Settings.ScriptFile
@@ -1443,11 +1966,19 @@ function oxygenlib:MakeWindow(Configs)
 			local s, _Flags = pcall(readfile, File)
 
 			if s and type(_Flags) == "string" then
-				local s,r = pcall(function() return HttpService:JSONDecode(_Flags) end)
-				Flags = s and r or {}
+				local s, r = pcall(function() return HttpService:JSONDecode(_Flags) end)
+				if s and type(r) == "table" then
+					for K, V in pairs(r) do
+						if type(V) == "table" and V.__color == true then
+							r[K] = Color3.new(tonumber(V.R) or 0, tonumber(V.G) or 0, tonumber(V.B) or 0)
+						end
+					end
+					Flags = r
+				end
 			end
 		end
 	end;LoadFile()
+
 
 
 
@@ -1460,7 +1991,6 @@ function oxygenlib:MakeWindow(Configs)
     Size = UDim2.fromOffset(UISizeX, UISizeY),
     Position = UDim2.new(0.5, -UISizeX/2, 0.5, -UISizeY/2),
     BackgroundTransparency = 1,
-    ClipsDescendants = true,
     Name = "Hub"
 }), "Main")
 
@@ -1470,10 +2000,8 @@ local WindowBackground = Create("ImageLabel", MainFrame, {
     Name = "WindowBackground",
     Size = UDim2.new(1, 0, 1, 0),
     Position = UDim2.new(0, 0, 0, 0),
-    BackgroundTransparency = 0,
-    BackgroundColor3 = Color3.fromRGB(12, 12, 12),
+    BackgroundTransparency = 1,
     Image = "rbxassetid://136430835242724",
-    ImageColor3 = Color3.fromRGB(255, 255, 255),
     ImageTransparency = 0.2,
     ScaleType = Enum.ScaleType.Crop,
     ZIndex = 0
@@ -1485,7 +2013,7 @@ Make("Gradient", MainFrame, {
 })
 
 MakeDrag(MainFrame)
-local MainCorner = Make("Corner", MainFrame)
+		local MainCorner = Make("Corner", MainFrame)
 
 local Stroke = Create("UIStroke", MainFrame, {
     Name = "BorderStroke",
@@ -1515,8 +2043,35 @@ local DropdownHolder = Create("Folder", ScreenGui, {
 })
 
 RunService.RenderStepped:Connect(function()
-    StrokeGradient.Rotation = (StrokeGradient.Rotation + 2) % 360
+	if oxygenlib.Save.Options.BorderAnim ~= false then
+		StrokeGradient.Rotation = (StrokeGradient.Rotation + 2) % 360
+	end
 end)
+
+local WinScale = Create("UIScale", MainFrame, {Scale = 1})
+
+local function ApplyWindowTint(A)
+	WindowBackground.ImageColor3 = Color3.new(0.08 + A.R * 0.30, 0.08 + A.G * 0.30, 0.10 + A.B * 0.30)
+end
+ApplyWindowTint(oxygenlib.DefaultAccent)
+table.insert(oxygenlib.ThemeHooks, ApplyWindowTint)
+
+WinScale.Scale = 0.55
+WindowBackground.ImageTransparency = 1
+Stroke.Transparency = 1
+MainFrame.Rotation = -2
+task.spawn(function()
+	task.wait(0.05)
+	pcall(function()
+		ClickSound.PlaybackSpeed = 1.3
+		ClickSound:Play()
+	end)
+	CreateTween({WinScale, "Scale", 1, 0.45, false, Enum.EasingStyle.Back})
+	CreateTween({WindowBackground, "ImageTransparency", 0.2, 0.5})
+	CreateTween({Stroke, "Transparency", 0, 0.45})
+	CreateTween({MainFrame, "Rotation", 0, 0.45})
+end)
+
 
 
 
@@ -1559,6 +2114,39 @@ end)
 			Name = "SubTitle"
 		}), "DarkText")
 	}), "Text")
+
+		local HUDFrame = InsertTheme(Create("TextLabel", TopBar, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -58, 0.5),
+			Size = UDim2.fromOffset(140, 14),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			TextSize = 9,
+			TextColor3 = Theme["Color Dark Text"],
+			TextXAlignment = "Right",
+			Text = "FPS -- | -- ms",
+			Visible = oxygenlib.Save.Options.HUD ~= false,
+			Name = "OxygenHUD"
+		}), "DarkText")
+
+		task.spawn(function()
+			local Frames, Accum = 0, 0
+			while ScreenGui.Parent do
+				local Dt = RunService.RenderStepped:Wait()
+				Frames = Frames + 1
+				Accum = Accum + Dt
+				if Accum >= 0.5 then
+					local FPS = math.floor(Frames / Accum + 0.5)
+					local Ping = 0
+					pcall(function()
+						Ping = math.floor(Player:GetNetworkPing() * 1000)
+					end)
+					HUDFrame.Text = ("FPS %d | %d ms"):format(FPS, Ping)
+					Frames, Accum = 0, 0
+				end
+			end
+		end)
+
 
 	local MainScroll = InsertTheme(Create("ScrollingFrame", Components, {
 		Size = UDim2.new(0, oxygenlib.Save.TabSize, 1, -TopBar.Size.Y.Offset),
@@ -1701,7 +2289,7 @@ local function UpdateCyberpunkParticles()
 end
 
 local function SpawnCyberpunkSystem()
-	if oxygenlib.Save.Particles ~= false and tick() - LastSpawn >= ParticleConfig.SpawnRate and MainFrame.Visible then
+	if tick() - LastSpawn >= ParticleConfig.SpawnRate and MainFrame.Visible and ParticleContainer.Visible then
 		CreateCyberpunkParticle()
 		LastSpawn = tick()
 	end
@@ -1745,13 +2333,13 @@ end
 	ConnectSave(ControlSize1, function()
 		if not Minimized then
 			oxygenlib.Save.UISize = {MainFrame.Size.X.Offset, MainFrame.Size.Y.Offset}
-			SaveJson("Oxygen Library.json", oxygenlib.Save)
+			SaveJson("OxygenLib_Config.json", oxygenlib.Save)
 		end
 	end)
 
 	ConnectSave(ControlSize2, function()
 		oxygenlib.Save.TabSize = MainScroll.Size.X.Offset
-		SaveJson("Oxygen Library.json", oxygenlib.Save)
+		SaveJson("OxygenLib_Config.json", oxygenlib.Save)
 	end)
 
 	local ButtonsFolder = Create("Folder", TopBar, {
@@ -1779,27 +2367,51 @@ end
 		MinimizeButton
 	})
 
+		do
+			local CloseScale = Create("UIScale", CloseButton, {Scale = 1})
+			local MiniScale = Create("UIScale", MinimizeButton, {Scale = 1})
+			CloseButton.MouseEnter:Connect(function()
+				CreateTween({CloseScale, "Scale", 1.25, 0.15})
+			end)
+			CloseButton.MouseLeave:Connect(function()
+				CreateTween({CloseScale, "Scale", 1, 0.15})
+			end)
+			MinimizeButton.MouseEnter:Connect(function()
+				CreateTween({MiniScale, "Scale", 1.25, 0.15})
+			end)
+			MinimizeButton.MouseLeave:Connect(function()
+				CreateTween({MiniScale, "Scale", 1, 0.15})
+			end)
+		end
+
+
 	local Minimized, SaveSize, WaitClick
 	local Window, FirstTab = {}, false
+	local OxyCloseBusy = false
 	function Window:CloseBtn()
-		local Dialog = Window:Dialog({
+		Window:Dialog({
 			Title = "إغلاق",
 			Text = "هل حقا بدك تقفل سكربت ؟",
 			Options = {
 				{"نعم", function()
-					local CloseSize = MainFrame.Size
-					local CloseStroke = MainFrame:FindFirstChild("BorderStroke")
-					TweenService:Create(MainFrame, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Size = UDim2.new(0, CloseSize.X.Offset * 0.55, 0, CloseSize.Y.Offset * 0.55)}):Play()
-					if CloseStroke then
-					    TweenService:Create(CloseStroke, TweenInfo.new(0.22), {Transparency = 1}):Play()
-					end
-					task.wait(0.26)
-					ScreenGui:Destroy()
+					if OxyCloseBusy then return end
+					OxyCloseBusy = true
+					pcall(function()
+						ClickSound.PlaybackSpeed = 0.7
+						ClickSound:Play()
+					end)
+					CreateTween({WinScale, "Scale", 0.6, 0.3, false, Enum.EasingStyle.Back, Enum.EasingDirection.In})
+					CreateTween({WindowBackground, "ImageTransparency", 1, 0.3})
+					CreateTween({Stroke, "Transparency", 1, 0.3})
+					task.delay(0.34, function()
+						ScreenGui:Destroy()
+					end)
 				end},
 				{"لا"}
 			}
 		})
 	end
+
 	function Window:MinimizeBtn()
 		if WaitClick then return end
 		WaitClick = true
@@ -1821,9 +2433,27 @@ end
 
 		WaitClick = false
 	end
+	local OxyHidden, OxyHideBusy = false, false
 	function Window:Minimize()
-		MainFrame.Visible = not MainFrame.Visible
+		if OxyHideBusy then return end
+		OxyHideBusy = true
+		if OxyHidden then
+			MainFrame.Visible = true
+			WinScale.Scale = 0.7
+			CreateTween({WinScale, "Scale", 1, 0.3, false, Enum.EasingStyle.Back})
+			CreateTween({WindowBackground, "ImageTransparency", 0.2, 0.3})
+			CreateTween({Stroke, "Transparency", 0, 0.3})
+			OxyHidden = false
+		else
+			CreateTween({WinScale, "Scale", 0.7, 0.25})
+			CreateTween({WindowBackground, "ImageTransparency", 1, 0.25})
+			CreateTween({Stroke, "Transparency", 1, 0.25, true})
+			MainFrame.Visible = false
+			OxyHidden = true
+		end
+		OxyHideBusy = false
 	end
+
 	function Window:AddMinimizeButton(Configs)
 		local Button = MakeDrag(Create("ImageButton", ScreenGui, {
 			Size = UDim2.fromOffset(35, 35),
@@ -1898,7 +2528,7 @@ end
 				BackgroundTransparency = 1,
 				TextWrapped = true
 			}), "DarkText")
-		})Make("Gradient", Frame, {Rotation = 270, Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 35, 35)), ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 15, 15))})})Make("Corner", Frame)
+		})Make("Gradient", Frame, {Rotation = 270})Make("Corner", Frame)
 
 		local ButtonsHolder = Create("Frame", Frame, {
 			Size = UDim2.fromScale(1, 0.35),
@@ -1926,7 +2556,7 @@ end
 
 		MainCorner:Clone().Parent = Screen
 		Frame.Parent = Screen
-		CreateTween({Frame, "Size", UDim2.fromOffset(250, 150), 0.2})
+		CreateTween({Frame, "Size", UDim2.fromOffset(250, 150), 0.25, false, Enum.EasingStyle.Back})
 		CreateTween({Frame, "BackgroundTransparency", 0, 0.15})
 		CreateTween({Screen, "BackgroundTransparency", 0.3, 0.15})
 
@@ -1954,7 +2584,7 @@ end
 			Button.Activated:Connect(Callback)
 		end
 		function Dialog:Close()
-			CreateTween({Frame, "Size", UDim2.fromOffset(250 * 1.08, 150 * 1.08), 0.2})
+			CreateTween({Frame, "Size", UDim2.fromOffset(0, 0), 0.2, false, Enum.EasingStyle.Back, Enum.EasingDirection.In})
 			CreateTween({Screen, "BackgroundTransparency", 1, 0.15})
 			CreateTween({Frame, "BackgroundTransparency", 1, 0.15, true})
 			Screen:Destroy()
@@ -1966,16 +2596,7 @@ end
 	end
 	function Window:SelectTab(TabSelect)
 		if type(TabSelect) == "number" then
-		local Count = 0
-		for _,Tab in pairs(oxygenlib.Tabs) do
-			if not Tab.SettingsTab then
-			    Count = Count + 1
-			    if Count == TabSelect then
-			        Tab.func:Enable()
-			        return
-			    end
-			end
-		end
+			oxygenlib.Tabs[TabSelect].func:Enable()
 		else
 			for _,Tab in pairs(oxygenlib.Tabs) do
 				if Tab.Cont == TabSelect.Cont then
@@ -1990,7 +2611,6 @@ end
 		if type(paste) == "table" then Configs = paste end
 		local TName = Configs[1] or Configs.Title or "Tab!"
 		local TIcon = Configs[2] or Configs.Icon or ""
-		local IsSettingsTab = Configs.__OxygenSettings == true
 
 		TIcon = oxygenlib:GetIcon(TIcon)
 		if not TIcon:find("rbxassetid://") or TIcon:gsub("rbxassetid://", ""):len() < 6 then
@@ -2010,7 +2630,7 @@ end
 			TextColor3 = Theme["Color Text"],
 			TextSize = 10,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTransparency = ((FirstTab or IsSettingsTab) and 0.3) or 0,
+			TextTransparency = (FirstTab and 0.3) or 0,
 			TextTruncate = "AtEnd"
 		}), "Text")
 
@@ -2020,15 +2640,15 @@ end
 			AnchorPoint = Vector2.new(0, 0.5),
 			Image = TIcon or "",
 			BackgroundTransparency = 1,
-			ImageTransparency = ((FirstTab or IsSettingsTab) and 0.3) or 0
+			ImageTransparency = (FirstTab and 0.3) or 0
 		}), "Text")
 
 		local Selected = InsertTheme(Create("Frame", TabSelect, {
-			Size = (FirstTab or IsSettingsTab) and UDim2.new(0, 4, 0, 4) or UDim2.new(0, 4, 0, 13),
+			Size = FirstTab and UDim2.new(0, 4, 0, 4) or UDim2.new(0, 4, 0, 13),
 			Position = UDim2.new(0, 1, 0.5),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = Theme["Color Theme"],
-			BackgroundTransparency = (FirstTab or IsSettingsTab) and 1 or 0
+			BackgroundTransparency = FirstTab and 1 or 0
 		}), "Theme")Make("Corner", Selected, UDim.new(0.5, 0))
 
 		local Container = InsertTheme(Create("ScrollingFrame", {
@@ -2057,7 +2677,7 @@ end
 
 		table.insert(ContainerList, Container)
 
-		if not FirstTab and not IsSettingsTab then Container.Parent = Containers end
+		if not FirstTab then Container.Parent = Containers end
 
 		local function Tabs()
 			if Container.Parent then return end
@@ -2068,12 +2688,14 @@ end
 			end
 			Container.Parent = Containers
 			Container.Size = UDim2.new(1, 0, 1, 150)
+						Container.Position = UDim2.new(0, 0, 1, 16)
 			table.foreach(oxygenlib.Tabs, function(_,Tab)
 				if Tab.Cont ~= Container then
 					Tab.func:Disable()
 				end
 			end)
 			CreateTween({Container, "Size", UDim2.new(1, 0, 1, 0), 0.3})
+						CreateTween({Container, "Position", UDim2.new(0, 0, 1, 0), 0.3})
 			CreateTween({LabelTitle, "TextTransparency", 0, 0.35})
 			CreateTween({LabelIcon, "ImageTransparency", 0, 0.35})
 			CreateTween({Selected, "Size", UDim2.new(0, 4, 0, 13), 0.35})
@@ -2081,9 +2703,9 @@ end
 		end
 		TabSelect.Activated:Connect(Tabs)
 
-		if not IsSettingsTab then FirstTab = true end
+		FirstTab = true
 		local Tab = {}
-		table.insert(oxygenlib.Tabs, {TabInfo = {Name = TName, Icon = TIcon}, func = Tab, Cont = Container, SettingsTab = IsSettingsTab})
+		table.insert(oxygenlib.Tabs, {TabInfo = {Name = TName, Icon = TIcon}, func = Tab, Cont = Container})
 		Tab.Cont = Container
 
 		function Tab:Disable()
@@ -2578,7 +3200,7 @@ end
 			function Dropdown:Add(...)
 				local NewOptions = {...}
 				if type(NewOptions[1]) == "table" then
-					table.foreach(Option, function(_,Name)
+					table.foreach(Options, function(_,Name)
 						AddOption(Name)
 					end)
 				else
@@ -2598,13 +3220,13 @@ end
 				if type(Option) == "string" then
 					for _,Val in pairs(Options) do
 						if Val.Name == Option then
-							Val.Active()
+							Select(Val)
 						end
 					end
 				elseif type(Option) == "number" then
 					for ind,Val in pairs(Options) do
 						if ind == Option then
-							Val.Active()
+							Select(Val)
 						end
 					end
 				end
@@ -2632,8 +3254,6 @@ end
 					elseif Value == "كبيرة" then
 						MainFrame.Size = UDim2.fromOffset(630, 440)
 					end
-					ControlSize1.Position = MainFrame.Size
-					ControlSize2.Position = UDim2.new(0, MainScroll.Size.X.Offset, 1, 0)
 				end
 			})
 		end
@@ -2746,12 +3366,12 @@ end
 			end
 
 			SliderHolder.MouseButton1Down:Connect(function()
-				CreateTween({SliderIcon, "BackgroundTransparency", 0, 0.3})
+				CreateTween({SliderIcon, "Transparency", 0, 0.3})
 				Container.ScrollingEnabled = false
 				while UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do task.wait()
 					ControlPos()
 				end
-				CreateTween({SliderIcon, "BackgroundTransparency", 0.2, 0.3})
+				CreateTween({SliderIcon, "Transparency", 0.2, 0.3})
 				Container.ScrollingEnabled = true
 				SetFlag(Flag, Default)
 			end)
@@ -2862,6 +3482,58 @@ end
 			return TextBox
 		end
 
+		function Tab:AddColorPicker(Configs)
+			local CName = Configs[1] or Configs.Name or Configs.Title or "Color"
+			local CDesc = Configs.Desc or Configs.Description or ""
+			local CDefault = Theme["Color Theme"]
+			if typeof(Configs[2]) == "Color3" then
+				CDefault = Configs[2]
+			elseif typeof(Configs.Default) == "Color3" then
+				CDefault = Configs.Default
+			end
+			local CCallback = Funcs:GetCallback(Configs, 3)
+			local CFlag = Configs[4] or Configs.Flag or false
+
+			local Button, LabelFunc = ButtonFrame(Container, CName, CDesc, UDim2.new(1, -48))
+
+			local Swatch = Create("Frame", Button, {
+				Size = UDim2.fromOffset(28, 16),
+				Position = UDim2.new(1, -10, 0.5),
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundColor3 = CheckFlag(CFlag) and GetFlag(CFlag) or CDefault,
+				BorderSizePixel = 0
+			})
+			Make("Corner", Swatch, UDim.new(0, 5))
+			Make("Stroke", Swatch)
+
+			Button.Activated:Connect(function()
+				oxygenlib:OpenColorPicker(Swatch.BackgroundColor3, function(NewColor)
+					Swatch.BackgroundColor3 = NewColor
+					SetFlag(CFlag, NewColor)
+					Funcs:FireCallback(CCallback, NewColor)
+				end, nil)
+			end)
+
+			local ColorPicker = {}
+			function ColorPicker:Visible(...)
+				Funcs:ToggleVisible(Button, ...)
+			end
+			function ColorPicker:Destroy()
+				Button:Destroy()
+			end
+			function ColorPicker:Set(NewColor)
+				if typeof(NewColor) == "Color3" then
+					Swatch.BackgroundColor3 = NewColor
+					SetFlag(CFlag, NewColor)
+				end
+			end
+			function ColorPicker:Get()
+				return Swatch.BackgroundColor3
+			end
+			return ColorPicker
+		end
+
+
 	function Tab:AddDiscordInvite(Configs)
 	local Title = Configs[1] or Configs.Name or Configs.Title or "Discord"
 	local Desc = Configs.Desc or Configs.Description or ""
@@ -2964,243 +3636,286 @@ end
 return Tab
 end
 
-        local SettingsFileName = "Oxygen Library.json"
-        local SavePending = false
-        local function SaveSettings()
-                if SavePending then return end
-                SavePending = true
-                task.delay(0.25, function()
-                        SavePending = false
-                        SaveJson(SettingsFileName, oxygenlib.Save)
-                end)
-        end
+task.defer(function()
+	pcall(function()
+		local SettingsTab = Window:MakeTab({Title = "الإعدادات", Icon = "settings"})
 
-        local RainbowToggle
-        local RainbowHue = 0
-        local function RepaintAccent(NewColor)
-                table.foreach(oxygenlib.Instances, function(_, Val)
-                        if Val.Type == "Theme" or Val.Type == "ScrollBar" then
-                                Val.Instance[GetColor(Val.Instance)] = NewColor
-                        end
-                end)
-        end
+		Window.Notify = function(_, Configs)
+			return oxygenlib:Notify(Configs)
+		end
 
-        local function RainbowLoop()
-                while oxygenlib.Save.Rainbow == true do
-                        RainbowHue = (RainbowHue + 0.0035) % 1
-                        local RC = Color3.fromHSV(RainbowHue, 1, 1)
-                        Theme["Color Theme"] = RC
-                        RepaintAccent(RC)
-                        task.wait(0.06)
-                end
-        end
+		SettingsTab:AddSection("الألوان | Colors")
 
-        local function ApplyAccent(NewColor)
-                if typeof(NewColor) ~= "Color3" then return end
-                if oxygenlib.Save.Rainbow == true then
-                        oxygenlib.Save.Rainbow = false
-                        if RainbowToggle then
-                                RainbowToggle:Set(false)
-                        end
-                end
-                Theme["Color Theme"] = NewColor
-                RepaintAccent(NewColor)
-                oxygenlib.Save.AccentColor = {
-                        math.floor(NewColor.R * 255 + 0.5),
-                        math.floor(NewColor.G * 255 + 0.5),
-                        math.floor(NewColor.B * 255 + 0.5)
-                }
-                SaveSettings()
-        end
+		local AccentRow = Make("Button", SettingsTab.Cont, {
+			Size = UDim2.new(1, 0, 0, 28),
+			Name = "Option"
+		})
+		Make("Corner", AccentRow, UDim.new(0, 6))
 
-        local SettingsTab = Window:MakeTab({[1] = "الاعدادات", [2] = "settings", __OxygenSettings = true})
+		InsertTheme(Create("TextLabel", AccentRow, {
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -55, 1, 0),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 10,
+			TextXAlignment = "Left",
+			TextColor3 = Theme["Color Text"],
+			Text = "لون الواجهة | Accent Color",
+			TextTruncate = "AtEnd"
+		}), "Text")
 
-        SettingsTab:AddSection("مظهر الواجهة")
+		local AccentSwatch = Create("Frame", AccentRow, {
+			Size = UDim2.fromOffset(34, 18),
+			Position = UDim2.new(1, -8, 0.5),
+			AnchorPoint = Vector2.new(1, 0.5),
+			BackgroundColor3 = Theme["Color Theme"],
+			BorderSizePixel = 0
+		})
+		Make("Corner", AccentSwatch, UDim.new(0, 5))
+		Make("Stroke", AccentSwatch)
 
-        local PresetNames = {"احمر", "ازرق", "اخضر", "بنفسجي", "برتقالي", "وردي", "سماوي", "اصفر", "ابيض"}
-        local PresetColors = {
-                ["احمر"] = Color3.fromRGB(255, 0, 0),
-                ["ازرق"] = Color3.fromRGB(0, 120, 255),
-                ["اخضر"] = Color3.fromRGB(0, 200, 80),
-                ["بنفسجي"] = Color3.fromRGB(150, 0, 255),
-                ["برتقالي"] = Color3.fromRGB(255, 130, 0),
-                ["وردي"] = Color3.fromRGB(255, 60, 180),
-                ["سماوي"] = Color3.fromRGB(0, 220, 220),
-                ["اصفر"] = Color3.fromRGB(255, 220, 0),
-                ["ابيض"] = Color3.fromRGB(255, 255, 255)
-        }
+		AccentRow.Activated:Connect(function()
+			oxygenlib:OpenColorPicker(AccentSwatch.BackgroundColor3, function(C)
+				oxygenlib:SetThemeColorInstant(C)
+				AccentSwatch.BackgroundColor3 = C
+			end, function()
+				OxyQueueSave()
+				oxygenlib:Notify({"Oxygen Library", "تم حفظ اللون الجديد تلقائيا", 3, Icon = "check"})
+			end)
+		end)
 
-        local AccentRGB = {255, 0, 0}
-        if type(oxygenlib.Save.AccentColor) == "table" and #oxygenlib.Save.AccentColor == 3 then
-                AccentRGB = {oxygenlib.Save.AccentColor[1], oxygenlib.Save.AccentColor[2], oxygenlib.Save.AccentColor[3]}
-        end
+		local PresetRow = Create("Frame", SettingsTab.Cont, {
+			Size = UDim2.new(1, 0, 0, 30),
+			BackgroundTransparency = 1,
+			Name = "Presets"
+		}, {
+			Create("UIListLayout", {
+				Padding = UDim.new(0, 6),
+				FillDirection = "Horizontal",
+				VerticalAlignment = "Center",
+				HorizontalAlignment = "Center"
+			})
+		})
 
-        local CurrentPreset = "احمر"
-        for _,PresetName in pairs(PresetNames) do
-                local PC = PresetColors[PresetName]
-                if PC and math.floor(PC.R * 255 + 0.5) == AccentRGB[1] and math.floor(PC.G * 255 + 0.5) == AccentRGB[2] and math.floor(PC.B * 255 + 0.5) == AccentRGB[3] then
-                        CurrentPreset = PresetName
-                end
-        end
+		local PresetColors = {
+			Color3.fromRGB(0, 195, 255),
+			Color3.fromRGB(255, 64, 64),
+			Color3.fromRGB(64, 255, 128),
+			Color3.fromRGB(170, 85, 255),
+			Color3.fromRGB(255, 145, 0),
+			Color3.fromRGB(255, 84, 176),
+			Color3.fromRGB(64, 120, 255),
+			Color3.fromRGB(235, 235, 235)
+		}
 
-        local SettingsReady = false
-        local RSlider, GSlider, BSlider
+		for _, C in ipairs(PresetColors) do
+			local Sw = Create("TextButton", PresetRow, {
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundColor3 = C,
+				Text = "",
+				AutoButtonColor = false,
+				BorderSizePixel = 0
+			})
+			Make("Corner", Sw, UDim.new(0, 6))
+			Make("Stroke", Sw)
+			Sw.Activated:Connect(function()
+				oxygenlib:SetThemeColor(C)
+				AccentSwatch.BackgroundColor3 = C
+			end)
+		end
 
-        local function SelectPreset(PresetName)
-                if not SettingsReady then return end
-                local PC = PresetColors[PresetName]
-                if not PC then return end
-                AccentRGB[1] = math.floor(PC.R * 255 + 0.5)
-                AccentRGB[2] = math.floor(PC.G * 255 + 0.5)
-                AccentRGB[3] = math.floor(PC.B * 255 + 0.5)
-                if RSlider then RSlider:Set(AccentRGB[1]) end
-                if GSlider then GSlider:Set(AccentRGB[2]) end
-                if BSlider then BSlider:Set(AccentRGB[3]) end
-                ApplyAccent(PC)
-        end
+		local Hue, Sat, Bri = Color3.toHSV(Theme["Color Theme"])
 
-        SettingsTab:AddDropdown({
-                [1] = "لون الواجهة",
-                [2] = PresetNames,
-                [3] = CurrentPreset,
-                [4] = function(Name)
-                        SelectPreset(Name)
-                end
-        })
+		SettingsTab:AddSlider({
+			Name = "Hue | درجة اللون",
+			Min = 0,
+			Max = 360,
+			Increase = 1,
+			Default = math.floor(Hue * 360),
+			Callback = function(Val)
+				Hue = Val / 360
+				oxygenlib:SetThemeColorInstant(Color3.fromHSV(Hue, Sat, Bri))
+				AccentSwatch.BackgroundColor3 = Theme["Color Theme"]
+				OxyQueueSave()
+			end
+		})
 
-        RSlider = SettingsTab:AddSlider({
-                [1] = "احمر (R)",
-                [2] = 0,
-                [3] = 255,
-                [4] = 1,
-                [5] = AccentRGB[1],
-                [6] = function(Value)
-                        AccentRGB[1] = Value
-                        ApplyAccent(Color3.fromRGB(AccentRGB[1], AccentRGB[2], AccentRGB[3]))
-                end
-        })
+		SettingsTab:AddSlider({
+			Name = "Saturation | التشبع",
+			Min = 0,
+			Max = 100,
+			Increase = 1,
+			Default = math.floor(Sat * 100),
+			Callback = function(Val)
+				Sat = Val / 100
+				oxygenlib:SetThemeColorInstant(Color3.fromHSV(Hue, Sat, Bri))
+				AccentSwatch.BackgroundColor3 = Theme["Color Theme"]
+				OxyQueueSave()
+			end
+		})
 
-        GSlider = SettingsTab:AddSlider({
-                [1] = "اخضر (G)",
-                [2] = 0,
-                [3] = 255,
-                [4] = 1,
-                [5] = AccentRGB[2],
-                [6] = function(Value)
-                        AccentRGB[2] = Value
-                        ApplyAccent(Color3.fromRGB(AccentRGB[1], AccentRGB[2], AccentRGB[3]))
-                end
-        })
+		SettingsTab:AddSlider({
+			Name = "Brightness | السطوع",
+			Min = 0,
+			Max = 100,
+			Increase = 1,
+			Default = math.floor(Bri * 100),
+			Callback = function(Val)
+				Bri = Val / 100
+				oxygenlib:SetThemeColorInstant(Color3.fromHSV(Hue, Sat, Bri))
+				AccentSwatch.BackgroundColor3 = Theme["Color Theme"]
+				OxyQueueSave()
+			end
+		})
 
-        BSlider = SettingsTab:AddSlider({
-                [1] = "ازرق (B)",
-                [2] = 0,
-                [3] = 255,
-                [4] = 1,
-                [5] = AccentRGB[3],
-                [6] = function(Value)
-                        AccentRGB[3] = Value
-                        ApplyAccent(Color3.fromRGB(AccentRGB[1], AccentRGB[2], AccentRGB[3]))
-                end
-        })
+		SettingsTab:AddToggle({
+			Name = "ألوان متحركة | Rainbow Mode",
+			Default = oxygenlib.Save.Options.Rainbow == true,
+			Callback = function(Val)
+				oxygenlib.Save.Options.Rainbow = Val
+				OxyQueueSave()
+				if Val then
+					task.spawn(function()
+						while oxygenlib.Save.Options.Rainbow do
+							local RH = (tick() * 0.10) % 1
+							Hue = RH
+							oxygenlib:SetThemeColorInstant(Color3.fromHSV(RH, 0.72, 1))
+							AccentSwatch.BackgroundColor3 = Theme["Color Theme"]
+							task.wait(0.1)
+						end
+					end)
+				end
+			end
+		})
 
-        RainbowToggle = SettingsTab:AddToggle({
-                [1] = "لون متحرك (قوس قزح)",
-                [2] = oxygenlib.Save.Rainbow == true,
-                [3] = function(Val)
-                        oxygenlib.Save.Rainbow = Val == true
-                        SaveSettings()
-                        if Val then
-                                task.spawn(RainbowLoop)
-                        else
-                                local SavedColor = oxygenlib.Save.AccentColor
-                                if type(SavedColor) == "table" and #SavedColor == 3 then
-                                        local RC = Color3.fromRGB(unpack(SavedColor))
-                                        Theme["Color Theme"] = RC
-                                        RepaintAccent(RC)
-                                end
-                        end
-                end
-        })
+		SettingsTab:AddSection("الواجهة | Interface")
 
-        if oxygenlib.Save.Rainbow == true then
-                task.spawn(RainbowLoop)
-        end
-        SettingsReady = true
+		SettingsTab:AddToggle({
+			Name = "الجزيئات | Particles",
+			Default = oxygenlib.Save.Options.Particles ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.Particles = Val
+				OxyQueueSave()
+				ParticleContainer.Visible = Val
+			end
+		})
 
-        SettingsTab:AddSection("خيارات")
+		SettingsTab:AddToggle({
+			Name = "أصوات الأزرار | Sounds",
+			Default = oxygenlib.Save.Options.Sounds ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.Sounds = Val
+				OxyQueueSave()
+			end
+		})
 
-        SettingsTab:AddToggle({
-                [1] = "الجزيئات المتحركة",
-                [2] = oxygenlib.Save.Particles ~= false,
-                [3] = function(Val)
-                        oxygenlib.Save.Particles = Val == true
-                        SaveSettings()
-                end
-        })
+		SettingsTab:AddToggle({
+			Name = "تأثير الضغط | Ripple",
+			Default = oxygenlib.Save.Options.Ripple ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.Ripple = Val
+				OxyQueueSave()
+			end
+		})
 
-        SettingsTab:AddToggle({
-                [1] = "صوت الضغط",
-                [2] = oxygenlib.Save.ClickSound ~= false,
-                [3] = function(Val)
-                        oxygenlib.Save.ClickSound = Val == true
-                        ClickSound.Volume = Val and 0.5 or 0
-                        SaveSettings()
-                end
-        })
+		SettingsTab:AddToggle({
+			Name = "الحدود المتحركة | Animated Border",
+			Default = oxygenlib.Save.Options.BorderAnim ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.BorderAnim = Val
+				OxyQueueSave()
+			end
+		})
 
-        SettingsTab:AddToggle({
-                [1] = "اخفاء الواجهة بـ RightControl",
-                [2] = oxygenlib.Save.HideKeybind ~= false,
-                [3] = function(Val)
-                        oxygenlib.Save.HideKeybind = Val == true
-                        SaveSettings()
-                end
-        })
+		SettingsTab:AddToggle({
+			Name = "FPS و البينج | Stats HUD",
+			Default = oxygenlib.Save.Options.HUD ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.HUD = Val
+				OxyQueueSave()
+				HUDFrame.Visible = Val
+			end
+		})
 
-        SettingsTab:Addsizedropdown()
-        SettingsTab:AddSideDropdown()
+		SettingsTab:AddToggle({
+			Name = "اخفاء بزر | Hide Keybind",
+			Default = oxygenlib.Save.Options.KeybindHide ~= false,
+			Callback = function(Val)
+				oxygenlib.Save.Options.KeybindHide = Val
+				OxyQueueSave()
+			end
+		})
 
-        SettingsTab:AddParagraph({"Oxygen Library", "النسخة 2.0.0 — الاعدادات بتتحفظ وتشتغل تلقائي"})
+		SettingsTab:AddDropdown({
+			Name = "زر الاخفاء | Hide Key",
+			Options = {"RightControl", "RightShift", "LeftControl", "F1"},
+			Default = oxygenlib.Save.Options.HideKey or "RightControl",
+			Callback = function(Value)
+				oxygenlib.Save.Options.HideKey = Value
+				OxyQueueSave()
+			end
+		})
 
-        local KeybindBusy = false
-        UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-                if GameProcessed then return end
-                if oxygenlib.Save.HideKeybind == false then return end
-                if Input.KeyCode ~= Enum.KeyCode.RightControl then return end
-                if KeybindBusy then return end
-                KeybindBusy = true
-                local KeySize = MainFrame.Size
-                if MainFrame.Visible then
-                        TweenService:Create(MainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Size = UDim2.new(0, KeySize.X.Offset * 0.72, 0, KeySize.Y.Offset * 0.72)}):Play()
-                        task.wait(0.22)
-                        MainFrame.Visible = false
-                        MainFrame.Size = KeySize
-                else
-                        MainFrame.Visible = true
-                        MainFrame.Size = UDim2.new(0, KeySize.X.Offset * 0.72, 0, KeySize.Y.Offset * 0.72)
-                        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = KeySize}):Play()
-                end
-                KeybindBusy = false
-        end)
+		SettingsTab:AddSection("الحفظ | Auto Save")
 
-        local OpenSize = MainFrame.Size
-        local OpenPos = MainFrame.Position
-        MainFrame.Size = UDim2.new(0, OpenSize.X.Offset * 0.8, 0, OpenSize.Y.Offset * 0.8)
-        MainFrame.Position = UDim2.new(OpenPos.X.Scale, OpenPos.X.Offset + OpenSize.X.Offset * 0.1, OpenPos.Y.Scale, OpenPos.Y.Offset + OpenSize.Y.Offset * 0.1)
-        local OpenStroke = MainFrame:FindFirstChild("BorderStroke")
-        if OpenStroke then
-                OpenStroke.Transparency = 1
-        end
-        task.spawn(function()
-                task.wait(0.05)
-                if OpenStroke then
-                        CreateTween({OpenStroke, "Transparency", 0, 0.4})
-                end
-                TweenService:Create(MainFrame, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = OpenSize, Position = OpenPos}):Play()
-        end)
+		SettingsTab:AddButton({
+			Name = "حفظ الآن | Save Now",
+			Desc = "حفظ كل الإعدادات في الملف",
+			Callback = function()
+				OxySaveConfig()
+				oxygenlib:Notify({"Oxygen Library", "تم حفظ الإعدادات بنجاح", 3, Icon = "save"})
+			end
+		})
+
+		SettingsTab:AddButton({
+			Name = "إعادة ضبط | Reset",
+			Desc = "رجوع للإعدادات الافتراضية",
+			Callback = function()
+				oxygenlib.Save.Options = {
+					Particles = true,
+					Sounds = true,
+					Ripple = true,
+					HUD = true,
+					Rainbow = false,
+					BorderAnim = true,
+					KeybindHide = true,
+					HideKey = "RightControl"
+				}
+				Hue, Sat, Bri = Color3.toHSV(Color3.fromRGB(0, 195, 255))
+				oxygenlib:SetThemeColor(Color3.fromRGB(0, 195, 255))
+				AccentSwatch.BackgroundColor3 = Color3.fromRGB(0, 195, 255)
+				ParticleContainer.Visible = true
+				HUDFrame.Visible = true
+				oxygenlib:Notify({"Oxygen Library", "تم إعادة ضبط الإعدادات", 3, Icon = "rotateccw"})
+			end
+		})
+
+		SettingsTab:AddParagraph({
+			"الحفظ التلقائي مفتوح",
+			"كل تعديل بيتحفظ تلقائيا في OxygenLib_Config.json و أكوادك في OxygenLib_Flags.json"
+		})
+
+		SettingsTab:AddParagraph({
+			"Oxygen Library V" .. tostring(oxygenlib.Info.Version),
+			"واجهة محسنة مع أنيميشن جامد و حفظ تلقائي و نظام ألوان كامل"
+		})
+
+		UserInputService.InputBegan:Connect(function(Input, Processed)
+			if Processed then return end
+			if oxygenlib.Save.Options.KeybindHide ~= false then
+				local KeyName = oxygenlib.Save.Options.HideKey or "RightControl"
+				local TargetKey = Enum.KeyCode[KeyName] or Enum.KeyCode.RightControl
+				if Input.KeyCode == TargetKey then
+					Window:Minimize()
+				end
+			end
+		end)
+	end)
+end)
+
 	CloseButton.Activated:Connect(Window.CloseBtn)
 	MinimizeButton.Activated:Connect(Window.MinimizeBtn)
 	return Window
 end
 return oxygenlib
+
