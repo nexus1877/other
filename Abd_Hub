@@ -1,6 +1,4 @@
--- Lynd Deobfuscator & Dumper | https://discord.gg/SRvRc2XF6s
--- processed in 88096ms
-
+-- by George
 local LocalPlayer = game:GetService("Players").LocalPlayer
 pcall(function()
 	for _, child in pairs(LocalPlayer:WaitForChild("PlayerGui"):GetChildren()) do
