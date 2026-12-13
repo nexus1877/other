@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -357,9 +358,12 @@ end
 function OxygenUi:CreateWindow(Config)
     Config = Config or {}
     local TitleText       = Config.Title or Config.Name or "Oxygen Ui"
-    local VersionText     = Config.Version or "V3"
-    local SubtitleText    = Config.Subtitle or Config.Author or "Wind Edition"
+    local VersionText     = Config.Version or "V3.1"
+    local SubtitleText    = Config.Subtitle or Config.Author or "Oxygen Edition"
     local BadgeText       = Config.Badge or "O"
+    local WindowIconRaw   = Config.Icon or Config.Logo or Config.ToggleIcon or ""
+    local WindowIconId    = (WindowIconRaw ~= "") and OxygenUi:GetIcon(WindowIconRaw) or ""
+    local IsCustomAsset   = (type(WindowIconRaw) == "string" and WindowIconRaw:find("rbxassetid://") ~= nil)
     local InitialTheme    = OxygenUi.Themes[Config.Theme or "Dark"] or OxygenUi.Themes.Dark
     local IsTransparent   = (Config.Transparent ~= false)
     local ToggleKey       = Config.Keybind or Enum.KeyCode.RightControl
@@ -402,10 +406,143 @@ function OxygenUi:CreateWindow(Config)
         Minimized = false,
         CurrentSize = WindowSize,
         SidebarSide = "Left",
+        Folder = Config.Folder or "OxygenUi",
+        ConfigFolder = Config.ConfigFolder or ((Config.Folder or "OxygenUi") .. "/Configs"),
+        Flags = {},
         Tabs = {},
         ActiveTab = nil,
         ThemeBindings = {},
     }
+
+    local function SerializeFlagValue(elemType, val)
+        if elemType == "ColorPicker" and typeof(val) == "Color3" then
+            return { __type = "Color3", R = val.R, G = val.G, B = val.B }
+        elseif elemType == "Keybind" and typeof(val) == "EnumItem" then
+            return { __type = "KeyCode", Name = val.Name }
+        end
+        return val
+    end
+
+    local function DeserializeFlagValue(elemType, raw)
+        if type(raw) == "table" and raw.__type == "Color3" then
+            return Color3.new(raw.R or 0, raw.G or 0, raw.B or 0)
+        elseif type(raw) == "table" and raw.__type == "KeyCode" and raw.Name then
+            return Enum.KeyCode[raw.Name]
+        end
+        return raw
+    end
+
+    local function EnsureConfigFolder()
+        pcall(function()
+            if isfolder and makefolder then
+                if not isfolder(Window.Folder) then makefolder(Window.Folder) end
+                if not isfolder(Window.ConfigFolder) then makefolder(Window.ConfigFolder) end
+            end
+        end)
+    end
+
+    function Window:_RegisterFlag(flag, elemType, getFn, setFn)
+        if type(flag) == "string" and flag ~= "" then
+            self.Flags[flag] = {
+                Type = elemType,
+                Get = getFn,
+                Set = setFn,
+            }
+        end
+    end
+
+    function Window:ListConfigs()
+        local list = {}
+        pcall(function()
+            if isfolder and listfiles and isfolder(self.ConfigFolder) then
+                for _, filePath in ipairs(listfiles(self.ConfigFolder)) do
+                    local clean = tostring(filePath):gsub("\\", "/")
+                    local name = clean:match("([^/]+)%.json$")
+                    if name then
+                        table.insert(list, name)
+                    end
+                end
+            end
+        end)
+        table.sort(list)
+        return list
+    end
+
+    function Window:SaveConfig(configName)
+        local name = tostring(configName or "default"):gsub("[^%w_%-%s]", "")
+        if name == "" then name = "default" end
+        if not writefile then
+            return false, "File system API unavailable"
+        end
+        EnsureConfigFolder()
+        local payload = {
+            _meta = {
+                Theme = self.ThemeName,
+                Transparent = self.Transparent,
+                SidebarSide = self.SidebarSide,
+                ToggleKey = self.ToggleKey.Name,
+            },
+            Flags = {},
+        }
+        for flagName, entry in pairs(self.Flags) do
+            local ok, val = pcall(entry.Get)
+            if ok then
+                payload.Flags[flagName] = SerializeFlagValue(entry.Type, val)
+            end
+        end
+        local ok, err = pcall(function()
+            writefile(self.ConfigFolder .. "/" .. name .. ".json", HttpService:JSONEncode(payload))
+        end)
+        return ok, ok and ("Saved config: " .. name) or tostring(err)
+    end
+
+    function Window:LoadConfig(configName)
+        local name = tostring(configName or "default"):gsub("[^%w_%-%s]", "")
+        if name == "" then name = "default" end
+        local path = self.ConfigFolder .. "/" .. name .. ".json"
+        if not isfile or not readfile or not isfile(path) then
+            return false, "Config not found: " .. name
+        end
+        local ok, data = pcall(function()
+            return HttpService:JSONDecode(readfile(path))
+        end)
+        if not ok or type(data) ~= "table" then
+            return false, "Invalid config data"
+        end
+        if type(data._meta) == "table" then
+            if data._meta.Theme and OxygenUi.Themes[data._meta.Theme] then
+                self:SetTheme(data._meta.Theme, false)
+            end
+            if type(data._meta.Transparent) == "boolean" then
+                self:SetTransparent(data._meta.Transparent)
+            end
+            if data._meta.SidebarSide then
+                self:SetSidebarSide(data._meta.SidebarSide)
+            end
+            if data._meta.ToggleKey and Enum.KeyCode[data._meta.ToggleKey] then
+                self.ToggleKey = Enum.KeyCode[data._meta.ToggleKey]
+            end
+        end
+        if type(data.Flags) == "table" then
+            for flagName, rawVal in pairs(data.Flags) do
+                local entry = self.Flags[flagName]
+                if entry and entry.Set then
+                    pcall(entry.Set, DeserializeFlagValue(entry.Type, rawVal))
+                end
+            end
+        end
+        return true, "Loaded config: " .. name
+    end
+
+    function Window:DeleteConfig(configName)
+        local name = tostring(configName or "default"):gsub("[^%w_%-%s]", "")
+        local path = self.ConfigFolder .. "/" .. name .. ".json"
+        if isfile and delfile and isfile(path) then
+            local ok, err = pcall(function() delfile(path) end)
+            return ok, ok and ("Deleted config: " .. name) or tostring(err)
+        end
+        return false, "Config not found"
+    end
 
     function Window:BindTheme(instance, propName, transformFn)
         table.insert(self.ThemeBindings, {
@@ -556,8 +693,26 @@ function OxygenUi:CreateWindow(Config)
         Font = Enum.Font.GothamBlack,
         TextSize = 13,
         TextColor3 = InitialTheme.Primary,
+        Visible = (WindowIconId == ""),
     })
     Window:BindTheme(LogoLetter, "TextColor3", function(t) return t.Primary end)
+
+    local LogoIcon = Create("ImageLabel", {
+        Parent = LogoBadge,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(18, 18),
+        BackgroundTransparency = 1,
+        Image = WindowIconId,
+        ImageColor3 = IsCustomAsset and (Config.IconColor or Color3.fromRGB(255, 255, 255)) or InitialTheme.Primary,
+        ScaleType = Enum.ScaleType.Fit,
+        Visible = (WindowIconId ~= ""),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 5) }),
+    })
+    if not IsCustomAsset and not Config.IconColor then
+        Window:BindTheme(LogoIcon, "ImageColor3", function(t) return t.Primary end)
+    end
 
     local TitleLabel = Create("TextLabel", {
         Parent = Topbar,
@@ -855,11 +1010,24 @@ function OxygenUi:CreateWindow(Config)
         Size = UDim2.fromOffset(42, 42),
         BackgroundColor3 = InitialTheme.Background,
         BackgroundTransparency = 0.12,
-        Text = BadgeText,
+        Text = (WindowIconId == "") and BadgeText or "",
         Font = Enum.Font.GothamBlack,
         TextSize = 17,
         TextColor3 = InitialTheme.Primary,
         AutoButtonColor = false,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    local FloatIcon = Create("ImageLabel", {
+        Parent = FloatBtn,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(24, 24),
+        BackgroundTransparency = 1,
+        Image = WindowIconId,
+        ImageColor3 = IsCustomAsset and (Config.IconColor or Color3.fromRGB(255, 255, 255)) or InitialTheme.Primary,
+        ScaleType = Enum.ScaleType.Fit,
+        Visible = (WindowIconId ~= ""),
     }, {
         Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
     })
@@ -871,8 +1039,22 @@ function OxygenUi:CreateWindow(Config)
     })
     Window:BindTheme(FloatBtn, "BackgroundColor3", function(t) return t.Background end)
     Window:BindTheme(FloatBtn, "TextColor3", function(t) return t.Primary end)
+    if not IsCustomAsset and not Config.IconColor then
+        Window:BindTheme(FloatIcon, "ImageColor3", function(t) return t.Primary end)
+    end
     Window:BindTheme(FloatStroke, "Color", function(t) return t.Outline end)
     MakeDraggable(FloatBtn, FloatBtn)
+
+    function Window:SetIcon(newIcon)
+        local resolved = (type(newIcon) == "string" and newIcon ~= "") and OxygenUi:GetIcon(newIcon) or ""
+        local hasImg = (resolved ~= "")
+        LogoIcon.Image = resolved
+        LogoIcon.Visible = hasImg
+        LogoLetter.Visible = not hasImg
+        FloatIcon.Image = resolved
+        FloatIcon.Visible = hasImg
+        FloatBtn.Text = hasImg and "" or BadgeText
+    end
 
     function Window:SetVisible(state)
         self.Visible = state
@@ -1287,10 +1469,35 @@ function OxygenUi:CreateWindow(Config)
         })
         Window:BindTheme(HeaderLine, "BackgroundColor3", function(t) return t.Outline end)
 
+        local headerH = (TabDesc ~= "" and 40 or 30)
+        local ElemSearchBox = Create("TextBox", {
+            Parent = PageWrapper,
+            Position = UDim2.new(0, 2, 0, headerH + 2),
+            Size = UDim2.new(1, -6, 0, 24),
+            BackgroundColor3 = InitialTheme.ElementBackground,
+            BackgroundTransparency = 0.35,
+            Text = "",
+            PlaceholderText = "Search elements...",
+            PlaceholderColor3 = InitialTheme.Placeholder,
+            Font = Enum.Font.Gotham,
+            TextSize = 11,
+            TextColor3 = InitialTheme.Text,
+            ClearTextOnFocus = false,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            Create("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
+        })
+        local esStroke = Create("UIStroke", { Parent = ElemSearchBox, Thickness = 1, Transparency = 0.9, Color = InitialTheme.Outline })
+        Window:BindTheme(ElemSearchBox, "BackgroundColor3", function(t) return t.ElementBackground end)
+        Window:BindTheme(ElemSearchBox, "TextColor3", function(t) return t.Text end)
+        Window:BindTheme(ElemSearchBox, "PlaceholderColor3", function(t) return t.Placeholder end)
+        Window:BindTheme(esStroke, "Color", function(t) return t.Outline end)
+
         local PageScroll = Create("ScrollingFrame", {
             Parent = PageWrapper,
-            Position = UDim2.new(0, 0, 0, (TabDesc ~= "" and 40 or 30)),
-            Size = UDim2.new(1, 0, 1, -(TabDesc ~= "" and 40 or 30)),
+            Position = UDim2.new(0, 0, 0, headerH + 30),
+            Size = UDim2.new(1, 0, 1, -(headerH + 30)),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 2.5,
@@ -1356,6 +1563,87 @@ function OxygenUi:CreateWindow(Config)
 
         Tab._PageWrapper = PageWrapper
         Tab.Container = PageScroll
+        Tab._Elements = {}
+
+        local function ApplyElementFilter()
+            local q = string.lower(ElemSearchBox.Text or "")
+            for _, rec in ipairs(Tab._Elements) do
+                if rec.Root and rec.Root.Parent then
+                    rec.Root.Visible = rec.UserVisible and (q == "" or rec.SearchText:find(q, 1, true) ~= nil)
+                end
+            end
+        end
+
+        ElemSearchBox:GetPropertyChangedSignal("Text"):Connect(ApplyElementFilter)
+
+        function Tab:_RegisterElement(rootFrame, searchText, obj)
+            local rec = {
+                Root = rootFrame,
+                SearchText = string.lower(tostring(searchText or "")),
+                UserVisible = true,
+            }
+            table.insert(self._Elements, rec)
+            obj = obj or {}
+            function obj:Visible(state)
+                rec.UserVisible = (state == true)
+                ApplyElementFilter()
+            end
+            function obj:Destroy()
+                for i, r in ipairs(Tab._Elements) do
+                    if r == rec then
+                        table.remove(Tab._Elements, i)
+                        break
+                    end
+                end
+                if rootFrame and rootFrame.Parent then
+                    rootFrame:Destroy()
+                end
+            end
+            return obj
+        end
+
+        local function MakeLockable(card, initialLocked)
+            local locked = (initialLocked == true)
+            local LockOverlay = Create("TextButton", {
+                Parent = card,
+                Size = UDim2.fromScale(1, 1),
+                BackgroundColor3 = Color3.fromRGB(10, 10, 12),
+                BackgroundTransparency = 0.42,
+                ZIndex = 20,
+                AutoButtonColor = false,
+                Visible = locked,
+                Text = "",
+                Active = true,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            local LockPill = Create("TextLabel", {
+                Parent = LockOverlay,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromOffset(66, 20),
+                BackgroundColor3 = Window.Theme.PanelBackground,
+                BackgroundTransparency = 0.12,
+                Text = "Locked",
+                Font = Enum.Font.GothamBold,
+                TextSize = 10.5,
+                TextColor3 = Window.Theme.Text,
+                ZIndex = 21,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                Create("UIStroke", { Thickness = 1, Transparency = 0.65, Color = Window.Theme.Outline }),
+            })
+            Window:BindTheme(LockPill, "BackgroundColor3", function(t) return t.PanelBackground end)
+            Window:BindTheme(LockPill, "TextColor3", function(t) return t.Text end)
+            local function isLocked()
+                return locked
+            end
+            local function setLocked(state)
+                locked = (state == true)
+                LockOverlay.Visible = locked
+            end
+            return isLocked, setLocked
+        end
 
         TabBtn.MouseEnter:Connect(function()
             if Window.ActiveTab ~= Tab then
@@ -1421,7 +1709,10 @@ function OxygenUi:CreateWindow(Config)
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
             Window:BindTheme(txt, "TextColor3", function(t) return t.Text end)
-            return sec
+            return Tab:_RegisterElement(sec, ECfg.Title or "Section", {
+                SetTitle = function(_, s) txt.Text = s end,
+                Instance = sec,
+            })
         end
 
         function Tab:Divider()
@@ -1433,7 +1724,7 @@ function OxygenUi:CreateWindow(Config)
                 BorderSizePixel = 0,
             })
             Window:BindTheme(div, "BackgroundColor3", function(t) return t.Outline end)
-            return div
+            return Tab:_RegisterElement(div, "", { Instance = div })
         end
 
         function Tab:Paragraph(ECfg)
@@ -1486,11 +1777,10 @@ function OxygenUi:CreateWindow(Config)
                 })
                 Window:BindTheme(dLbl, "TextColor3", function(t) return t.Placeholder end)
             end
-            return {
+            return Tab:_RegisterElement(Card, (ECfg.Title or "Info") .. " " .. (ECfg.Desc or ""), {
                 SetTitle = function(_, s) tLbl.Text = s end,
                 SetDesc = function(_, s) if dLbl then dLbl.Text = s end end,
-                Destroy = function() Card:Destroy() end,
-            }
+            })
         end
 
         function Tab:Button(ECfg)
@@ -1545,7 +1835,10 @@ function OxygenUi:CreateWindow(Config)
             })
             Window:BindTheme(Chevron, "ImageColor3", function(t) return t.Icon end)
 
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+
             ClickBtn.MouseEnter:Connect(function()
+                if isLocked() then return end
                 Tween(Card, 0.14, { BackgroundTransparency = 0.28 })
                 Tween(Stroke, 0.14, { Transparency = 0.82 })
                 Tween(Chevron, 0.14, { Position = UDim2.new(1, -8, 0.5, 0), ImageColor3 = Window.Theme.Text })
@@ -1556,6 +1849,7 @@ function OxygenUi:CreateWindow(Config)
                 Tween(Chevron, 0.14, { Position = UDim2.new(1, -11, 0.5, 0), ImageColor3 = Window.Theme.Icon })
             end)
             ClickBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 Tween(Card, 0.08, { BackgroundTransparency = 0.18 })
                 task.delay(0.1, function()
@@ -1563,11 +1857,14 @@ function OxygenUi:CreateWindow(Config)
                 end)
                 if ECfg.Callback then task.spawn(ECfg.Callback) end
             end)
-            return {
+            local obj = {
                 SetTitle = function(_, s) TitleLbl.Text = s end,
                 SetDesc = function(_, s) if DescLbl then DescLbl.Text = s end end,
-                Destroy = function() Card:Destroy() end,
+                Lock = function() setLocked(true) end,
+                Unlock = function() setLocked(false) end,
+                SetLocked = function(_, v) setLocked(v) end,
             }
+            return Tab:_RegisterElement(Card, (ECfg.Title or "Button") .. " " .. (ECfg.Desc or ""), obj)
         end
 
         function Tab:Toggle(ECfg)
@@ -1649,7 +1946,13 @@ function OxygenUi:CreateWindow(Config)
             end
             function ToggleObj:Get() return state end
 
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+            function ToggleObj:Lock() setLocked(true) end
+            function ToggleObj:Unlock() setLocked(false) end
+            function ToggleObj:SetLocked(_, v) setLocked(v) end
+
             ClickBtn.MouseEnter:Connect(function()
+                if isLocked() then return end
                 Tween(Card, 0.14, { BackgroundTransparency = 0.28 })
                 Tween(Stroke, 0.14, { Transparency = 0.82 })
             end)
@@ -1658,11 +1961,13 @@ function OxygenUi:CreateWindow(Config)
                 Tween(Stroke, 0.14, { Transparency = 0.9 })
             end)
             ClickBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 ToggleObj:Set(not state)
             end)
 
-            return ToggleObj
+            Window:_RegisterFlag(ECfg.Flag, "Toggle", function() return state end, function(v) ToggleObj:Set(v) end)
+            return Tab:_RegisterElement(Card, (ECfg.Title or "Toggle") .. " " .. (ECfg.Desc or ""), ToggleObj)
         end
 
         function Tab:Checkbox(ECfg)
@@ -1725,13 +2030,20 @@ function OxygenUi:CreateWindow(Config)
             end
             function Obj:Get() return state end
 
-            ClickBtn.MouseEnter:Connect(function() Tween(Card, 0.14, { BackgroundTransparency = 0.28 }) end)
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+            function Obj:Lock() setLocked(true) end
+            function Obj:Unlock() setLocked(false) end
+            function Obj:SetLocked(_, v) setLocked(v) end
+
+            ClickBtn.MouseEnter:Connect(function() if not isLocked() then Tween(Card, 0.14, { BackgroundTransparency = 0.28 }) end end)
             ClickBtn.MouseLeave:Connect(function() Tween(Card, 0.14, { BackgroundTransparency = 0.42 }) end)
             ClickBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 Obj:Set(not state)
             end)
-            return Obj
+            Window:_RegisterFlag(ECfg.Flag, "Checkbox", function() return state end, function(v) Obj:Set(v) end)
+            return Tab:_RegisterElement(Card, ECfg.Title or "Checkbox", Obj)
         end
 
         function Tab:Slider(ECfg)
@@ -1825,6 +2137,11 @@ function OxygenUi:CreateWindow(Config)
             end
             function SliderObj:Get() return value end
 
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+            function SliderObj:Lock() setLocked(true) end
+            function SliderObj:Unlock() setLocked(false) end
+            function SliderObj:SetLocked(_, v) setLocked(v) end
+
             local sliding = false
             local Hitbox = Create("TextButton", {
                 Parent = Track,
@@ -1834,6 +2151,7 @@ function OxygenUi:CreateWindow(Config)
                 Text = "",
             })
             Hitbox.InputBegan:Connect(function(input)
+                if isLocked() then return end
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                     sliding = true
                     local alpha = (input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1)
@@ -1841,6 +2159,7 @@ function OxygenUi:CreateWindow(Config)
                 end
             end)
             UserInputService.InputChanged:Connect(function(input)
+                if isLocked() then sliding = false return end
                 if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                     local alpha = (input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1)
                     SetFromAlpha(alpha, true)
@@ -1852,7 +2171,8 @@ function OxygenUi:CreateWindow(Config)
                 end
             end)
 
-            return SliderObj
+            Window:_RegisterFlag(ECfg.Flag, "Slider", function() return value end, function(v) SliderObj:Set(v) end)
+            return Tab:_RegisterElement(Card, ECfg.Title or "Slider", SliderObj)
         end
 
         function Tab:Dropdown(ECfg)
@@ -2026,7 +2346,10 @@ function OxygenUi:CreateWindow(Config)
 
             RebuildOptions(options)
 
+            local isLocked, setLocked = MakeLockable(Wrapper, ECfg.Locked)
+
             HeaderBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 open = not open
                 local contentH = math.min(#options * 30 + 6, 152)
@@ -2035,10 +2358,34 @@ function OxygenUi:CreateWindow(Config)
                 Tween(Arrow, 0.18, { Rotation = open and 180 or 0 })
             end)
 
-            return {
+            local DropObj = {
                 Refresh = function(_, newOpts) RebuildOptions(newOpts) end,
+                Set = function(_, val, skipCallback)
+                    if isMulti and type(val) == "table" then
+                        selected = {}
+                        for k, v in pairs(val) do
+                            if type(k) == "number" then
+                                selected[tostring(v)] = true
+                            elseif v then
+                                selected[tostring(k)] = true
+                            end
+                        end
+                    elseif not isMulti then
+                        selected = tostring(val)
+                    end
+                    SelectedLbl.Text = FormatSelected()
+                    RebuildOptions(options)
+                    if not skipCallback and ECfg.Callback then
+                        task.spawn(ECfg.Callback, selected)
+                    end
+                end,
                 Get = function() return selected end,
+                Lock = function() setLocked(true) end,
+                Unlock = function() setLocked(false) end,
+                SetLocked = function(_, v) setLocked(v) end,
             }
+            Window:_RegisterFlag(ECfg.Flag, "Dropdown", function() return selected end, function(v) DropObj:Set(v) end)
+            return Tab:_RegisterElement(Wrapper, ECfg.Title or "Dropdown", DropObj)
         end
 
         function Tab:Input(ECfg)
@@ -2082,12 +2429,29 @@ function OxygenUi:CreateWindow(Config)
             Window:BindTheme(Box, "PlaceholderColor3", function(t) return t.Placeholder end)
             Window:BindTheme(bStroke, "Color", function(t) return t.Outline end)
 
-            Box.Focused:Connect(function() Tween(bStroke, 0.14, { Transparency = 0.4 }) end)
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+
+            Box.Focused:Connect(function()
+                if isLocked() then Box:ReleaseFocus() return end
+                Tween(bStroke, 0.14, { Transparency = 0.4 })
+            end)
             Box.FocusLost:Connect(function()
                 Tween(bStroke, 0.14, { Transparency = 0.85 })
                 if ECfg.Callback then task.spawn(ECfg.Callback, Box.Text) end
             end)
-            return Box
+            local InputObj = {
+                Set = function(_, txt, skipCallback)
+                    Box.Text = tostring(txt or "")
+                    if not skipCallback and ECfg.Callback then task.spawn(ECfg.Callback, Box.Text) end
+                end,
+                Get = function() return Box.Text end,
+                Lock = function() setLocked(true) end,
+                Unlock = function() setLocked(false) end,
+                SetLocked = function(_, v) setLocked(v) end,
+                Instance = Box,
+            }
+            Window:_RegisterFlag(ECfg.Flag, "Input", function() return Box.Text end, function(v) InputObj:Set(v) end)
+            return Tab:_RegisterElement(Card, ECfg.Title or "Input", InputObj)
         end
 
         function Tab:Keybind(ECfg)
@@ -2129,13 +2493,17 @@ function OxygenUi:CreateWindow(Config)
             Window:BindTheme(BindBtn, "TextColor3", function(t) return t.Text end)
             Window:BindTheme(kStroke, "Color", function(t) return t.Outline end)
 
+            local isLocked, setLocked = MakeLockable(Card, ECfg.Locked)
+
             BindBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 listening = true
                 BindBtn.Text = "..."
             end)
 
             UserInputService.InputBegan:Connect(function(input, gp)
+                if isLocked() then listening = false return end
                 if listening and input.UserInputType == Enum.UserInputType.Keyboard then
                     listening = false
                     currentKey = input.KeyCode
@@ -2146,7 +2514,24 @@ function OxygenUi:CreateWindow(Config)
                 end
             end)
 
-            return BindBtn
+            local KeyObj = {
+                Set = function(_, keyCode, skipCallback)
+                    if typeof(keyCode) == "EnumItem" then
+                        currentKey = keyCode
+                    elseif type(keyCode) == "string" and Enum.KeyCode[keyCode] then
+                        currentKey = Enum.KeyCode[keyCode]
+                    end
+                    BindBtn.Text = currentKey.Name
+                    if not skipCallback and ECfg.ChangedCallback then task.spawn(ECfg.ChangedCallback, currentKey) end
+                end,
+                Get = function() return currentKey end,
+                Lock = function() setLocked(true) end,
+                Unlock = function() setLocked(false) end,
+                SetLocked = function(_, v) setLocked(v) end,
+                Instance = BindBtn,
+            }
+            Window:_RegisterFlag(ECfg.Flag, "Keybind", function() return currentKey end, function(v) KeyObj:Set(v) end)
+            return Tab:_RegisterElement(Card, ECfg.Title or "Keybind", KeyObj)
         end
 
         function Tab:ColorPicker(ECfg)
@@ -2228,19 +2613,28 @@ function OxygenUi:CreateWindow(Config)
                 end)
             end
 
+            local isLocked, setLocked = MakeLockable(Wrapper, ECfg.Locked)
+
             HeaderBtn.MouseButton1Click:Connect(function()
+                if isLocked() then return end
                 PlayClick()
                 open = not open
                 Tween(Wrapper, 0.22, { Size = UDim2.new(1, 0, 0, open and 112 or 40) })
             end)
 
-            return {
-                Set = function(_, c)
+            local CpObj = {
+                Set = function(_, c, skipCallback)
                     currentColor = c
                     Preview.BackgroundColor3 = c
+                    if not skipCallback and ECfg.Callback then task.spawn(ECfg.Callback, currentColor) end
                 end,
                 Get = function() return currentColor end,
+                Lock = function() setLocked(true) end,
+                Unlock = function() setLocked(false) end,
+                SetLocked = function(_, v) setLocked(v) end,
             }
+            Window:_RegisterFlag(ECfg.Flag, "ColorPicker", function() return currentColor end, function(v) CpObj:Set(v) end)
+            return Tab:_RegisterElement(Wrapper, ECfg.Title or "Color Picker", CpObj)
         end
 
         function Tab:Progress(ECfg)
@@ -2298,13 +2692,13 @@ function OxygenUi:CreateWindow(Config)
             })
             Window:BindTheme(BarFill, "BackgroundColor3", function(t) return t.Primary end)
 
-            return {
+            return Tab:_RegisterElement(Card, ECfg.Title or "Progress", {
                 Set = function(_, newVal)
                     val = math.clamp(newVal, 0, maxV)
                     PctLbl.Text = tostring(val) .. suffix
                     Tween(BarFill, 0.22, { Size = UDim2.new(val / math.max(maxV, 1), 0, 1, 0) })
                 end,
-            }
+            })
         end
 
         function Tab:Code(ECfg)
@@ -2385,7 +2779,7 @@ function OxygenUi:CreateWindow(Config)
                     if CopyBtn and CopyBtn.Parent then CopyBtn.Text = "Copy" end
                 end)
             end)
-            return Card
+            return Tab:_RegisterElement(Card, ECfg.Title or "Code", { Instance = Card })
         end
 
         function Tab:AddInfoPlayer()
@@ -2474,7 +2868,7 @@ function OxygenUi:CreateWindow(Config)
                 InfoText.Text = "Welcome\n" .. LocalPlayer.DisplayName .. "\n@" .. LocalPlayer.Name .. "\nID: " .. tostring(LocalPlayer.UserId) .. "\n" .. os.date("%d/%m/%Y") .. "\n" .. string.format("%02d:%02d:%02d", h, m, s) .. "\n" .. os.date("%H:%M:%S")
             end)
 
-            return Card
+            return Tab:_RegisterElement(Card, "Player Info Profile Welcome", { Instance = Card })
         end
 
         function Tab:AddDiscordInvite(ECfg)
@@ -2559,7 +2953,7 @@ function OxygenUi:CreateWindow(Config)
                 end)
             end)
 
-            return Card
+            return Tab:_RegisterElement(Card, dTitle .. " " .. dDesc, { Instance = Card })
         end
 
         function Tab:AddButtonFPS(ECfg)
@@ -2605,7 +2999,7 @@ function OxygenUi:CreateWindow(Config)
                     last = tick()
                 end
             end)
-            return Card
+            return Tab:_RegisterElement(Card, ECfg.Title or "Live FPS", { Instance = Card })
         end
 
         function Tab:AddButtonTime(ECfg)
@@ -2657,9 +3051,9 @@ function OxygenUi:CreateWindow(Config)
                 PlayClick()
                 if ECfg.Callback then task.spawn(ECfg.Callback) end
             end)
-            return {
+            return Tab:_RegisterElement(Card, ECfg.Title or "Session Timer", {
                 Reset = function() tStart = tick() end,
-            }
+            })
         end
 
         function Tab:AddSizeDropdown()
@@ -2717,7 +3111,7 @@ function OxygenUi:CreateWindow(Config)
 
             Tab:Toggle({
                 Title = "Glass Transparency",
-                Desc = "Toggle Wind frosted transparent window",
+                Desc = "Toggle frosted transparent window",
                 Default = Window.Transparent,
                 Callback = function(v)
                     Window:SetTransparent(v)
@@ -2730,8 +3124,85 @@ function OxygenUi:CreateWindow(Config)
             Tab:Keybind({
                 Title = "Toggle UI Keybind",
                 Default = Window.ToggleKey,
+                Flag = "Oxygen_ToggleKey",
                 ChangedCallback = function(newKey)
                     Window.ToggleKey = newKey
+                end,
+            })
+        end
+
+        function Tab:AddConfigManager(ECfg)
+            ECfg = ECfg or {}
+            local selectedConfig = "default"
+            local cfgInput
+            local cfgDropdown
+
+            Tab:Section({ Title = ECfg.Title or "Config Manager" })
+
+            cfgInput = Tab:Input({
+                Title = "Config Name",
+                Default = "default",
+                Placeholder = "Enter config name...",
+                Callback = function(txt)
+                    if txt and txt ~= "" then
+                        selectedConfig = txt
+                    end
+                end,
+            })
+
+            cfgDropdown = Tab:Dropdown({
+                Title = "Saved Configs",
+                Options = Window:ListConfigs(),
+                Default = "None",
+                Callback = function(val)
+                    selectedConfig = val
+                    if cfgInput and cfgInput.Set then
+                        cfgInput:Set(val, true)
+                    end
+                end,
+            })
+
+            Tab:Button({
+                Title = "Save Config",
+                Desc = "Save current settings and flags to file",
+                Callback = function()
+                    local target = (cfgInput and cfgInput.Get and cfgInput:Get() ~= "") and cfgInput:Get() or selectedConfig
+                    local ok, msg = Window:SaveConfig(target)
+                    cfgDropdown:Refresh(Window:ListConfigs())
+                    Window:Notify({
+                        Title = ok and "Config Saved" or "Save Failed",
+                        Desc = msg,
+                        Duration = 2.5,
+                    })
+                end,
+            })
+
+            Tab:Button({
+                Title = "Load Config",
+                Desc = "Load selected configuration",
+                Callback = function()
+                    local target = (cfgInput and cfgInput.Get and cfgInput:Get() ~= "") and cfgInput:Get() or selectedConfig
+                    local ok, msg = Window:LoadConfig(target)
+                    Window:Notify({
+                        Title = ok and "Config Loaded" or "Load Failed",
+                        Desc = msg,
+                        Duration = 2.5,
+                    })
+                end,
+            })
+
+            Tab:Button({
+                Title = "Delete Config",
+                Desc = "Remove selected configuration file",
+                Callback = function()
+                    local target = (cfgInput and cfgInput.Get and cfgInput:Get() ~= "") and cfgInput:Get() or selectedConfig
+                    local ok, msg = Window:DeleteConfig(target)
+                    cfgDropdown:Refresh(Window:ListConfigs())
+                    Window:Notify({
+                        Title = ok and "Config Deleted" or "Delete Failed",
+                        Desc = msg,
+                        Duration = 2.5,
+                    })
                 end,
             })
         end
