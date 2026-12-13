@@ -1,0 +1,2194 @@
+local OxygenUi = {}
+OxygenUi.__index = OxygenUi
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Icons = {
+    Close = "rbxassetid://10747384394",
+    Minimize = "rbxassetid://10734896206",
+    Resize = "rbxassetid://10734924532",
+    ChevronDown = "rbxassetid://10709790948",
+    ChevronRight = "rbxassetid://10709791523",
+    ArrowRight = "rbxassetid://10709791437",
+    Edit = "rbxassetid://15637081879",
+    Glow = "rbxassetid://5028857084",
+    ClickSound = "rbxassetid://1412830636",
+}
+
+local function GetSafeParent()
+    local ok, hui = pcall(function()
+        if gethui then return gethui() end
+        if syn and syn.protect_gui then return CoreGui end
+        return CoreGui
+    end)
+    if ok and hui then
+        local testOk = pcall(function()
+            local f = Instance.new("Folder")
+            f.Parent = hui
+            f:Destroy()
+        end)
+        if testOk then return hui end
+    end
+    return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+OxygenUi.Presets = {
+    { Name = "Crimson",   Color = Color3.fromRGB(220, 38, 56)  },
+    { Name = "Blood Red", Color = Color3.fromRGB(185, 28, 28)  },
+    { Name = "Coral",     Color = Color3.fromRGB(255, 95, 86)  },
+    { Name = "Sunset",    Color = Color3.fromRGB(249, 115, 22) },
+    { Name = "Amber",     Color = Color3.fromRGB(245, 158, 11) },
+    { Name = "Gold",      Color = Color3.fromRGB(234, 179, 8)  },
+    { Name = "Lime",      Color = Color3.fromRGB(132, 204, 22) },
+    { Name = "Emerald",   Color = Color3.fromRGB(16, 185, 129) },
+    { Name = "Mint",      Color = Color3.fromRGB(45, 212, 191) },
+    { Name = "Cyan",      Color = Color3.fromRGB(6, 182, 212)  },
+    { Name = "Sky",       Color = Color3.fromRGB(56, 189, 248) },
+    { Name = "Cobalt",    Color = Color3.fromRGB(59, 130, 246) },
+    { Name = "Indigo",    Color = Color3.fromRGB(99, 102, 241) },
+    { Name = "Violet",    Color = Color3.fromRGB(139, 92, 246) },
+    { Name = "Purple",    Color = Color3.fromRGB(168, 85, 247) },
+    { Name = "Magenta",   Color = Color3.fromRGB(217, 70, 239) },
+    { Name = "Rose",      Color = Color3.fromRGB(244, 63, 94)  },
+    { Name = "Ice",       Color = Color3.fromRGB(226, 232, 240) },
+}
+
+local function Create(className, props, children)
+    local inst = Instance.new(className)
+    for k, v in pairs(props or {}) do
+        if k ~= "Parent" then
+            inst[k] = v
+        end
+    end
+    if children then
+        for _, child in ipairs(children) do
+            child.Parent = inst
+        end
+    end
+    if props and props.Parent then
+        inst.Parent = props.Parent
+    end
+    return inst
+end
+
+local function Tween(obj, duration, props, style, dir)
+    if not obj or not obj.Parent then return end
+    local info = TweenInfo.new(
+        duration or 0.22,
+        style or Enum.EasingStyle.Quart,
+        dir or Enum.EasingDirection.Out
+    )
+    local t = TweenService:Create(obj, info, props)
+    t:Play()
+    return t
+end
+
+local function BlendColor(c1, c2, alpha)
+    return c1:Lerp(c2, alpha)
+end
+
+local function MakeIconWidget(parent, iconInput, size, color)
+    size = size or 16
+    color = color or Color3.fromRGB(220, 220, 230)
+    if type(iconInput) == "string" and (iconInput:find("rbxassetid://") or iconInput:find("http")) then
+        return Create("ImageLabel", {
+            Parent = parent,
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(size, size),
+            Image = iconInput,
+            ImageColor3 = color,
+            ScaleType = Enum.ScaleType.Fit,
+        })
+    else
+        local dot = Create("Frame", {
+            Parent = parent,
+            Size = UDim2.fromOffset(math.max(6, math.floor(size * 0.45)), math.max(6, math.floor(size * 0.45))),
+            BackgroundColor3 = color,
+            BorderSizePixel = 0,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+        return dot
+    end
+end
+
+local function MakeDraggable(dragHandle, targetFrame)
+    local dragging = false
+    local dragInput, dragStart, startPos
+
+    dragHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = targetFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    dragHandle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            targetFrame.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+function OxygenUi:CreateWindow(Config)
+    Config = Config or {}
+    local TitleText       = Config.Title or Config.Name or "Oxygen Ui"
+    local VersionText     = Config.Version or "V1"
+    local SubtitleText    = Config.Subtitle or Config.Author or "Glass Edition"
+    local BadgeText       = Config.Badge or "O"
+    local AccentColor     = Config.Accent or Config.Color or Color3.fromRGB(130, 60, 255)
+    local IsTransparent   = (Config.Transparent ~= false)
+    local ToggleKey       = Config.Keybind or Enum.KeyCode.RightControl
+    local WindowSize      = Config.Size or UDim2.fromOffset(585, 395)
+    local SidebarWidth    = Config.SideBarWidth or 160
+    local EnableSounds    = (Config.Sounds ~= false)
+    local EnableParticles = (Config.Particles ~= false)
+
+    local ParentGui = GetSafeParent()
+    local GuiName = "OxygenUi_" .. TitleText:gsub("%s+", "")
+    local old = ParentGui:FindFirstChild(GuiName)
+    if old then old:Destroy() end
+
+    local ScreenGui = Create("ScreenGui", {
+        Name = GuiName,
+        Parent = ParentGui,
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        IgnoreGuiInset = true,
+    })
+
+    local ClickSound = Create("Sound", {
+        Parent = ScreenGui,
+        SoundId = Icons.ClickSound,
+        Volume = 0.35,
+    })
+
+    local function PlayClick()
+        if EnableSounds then
+            pcall(function() ClickSound:Play() end)
+        end
+    end
+
+    local Window = {
+        ScreenGui = ScreenGui,
+        Accent = AccentColor,
+        Transparent = IsTransparent,
+        ToggleKey = ToggleKey,
+        Visible = true,
+        Minimized = false,
+        CurrentSize = WindowSize,
+        SidebarSide = "Left",
+        Tabs = {},
+        ActiveTab = nil,
+        ThemeBindings = {},
+    }
+
+    function Window:BindTheme(instance, propName, transformFn)
+        table.insert(self.ThemeBindings, {
+            Instance = instance,
+            Prop = propName,
+            Transform = transformFn,
+        })
+        if instance and instance.Parent then
+            local val = transformFn and transformFn(self.Accent, self.Transparent) or self.Accent
+            instance[propName] = val
+        end
+    end
+
+    function Window:SetAccentColor(newColor, instant)
+        self.Accent = newColor
+        local dur = instant and 0 or 0.35
+        for i = #self.ThemeBindings, 1, -1 do
+            local b = self.ThemeBindings[i]
+            if not b.Instance or not b.Instance.Parent then
+                table.remove(self.ThemeBindings, i)
+            else
+                local targetVal = b.Transform and b.Transform(newColor, self.Transparent) or newColor
+                if typeof(targetVal) == "Color3" or typeof(targetVal) == "number" then
+                    if dur > 0 then
+                        Tween(b.Instance, dur, { [b.Prop] = targetVal })
+                    else
+                        b.Instance[b.Prop] = targetVal
+                    end
+                else
+                    b.Instance[b.Prop] = targetVal
+                end
+            end
+        end
+        if self.ActiveTab then
+            self.ActiveTab:_UpdateActiveVisuals(dur)
+        end
+    end
+
+    function Window:SetTransparent(state)
+        self.Transparent = state
+        self:SetAccentColor(self.Accent, false)
+    end
+
+    local MainFrame = Create("Frame", {
+        Name = "MainWindow",
+        Parent = ScreenGui,
+        Size = UDim2.fromOffset(0, 0),
+        Position = UDim2.new(0.5, -WindowSize.X.Offset / 2, 0.5, -WindowSize.Y.Offset / 2),
+        BackgroundColor3 = Color3.fromRGB(10, 10, 15),
+        BackgroundTransparency = IsTransparent and 0.22 or 0.04,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 14) }),
+    })
+
+    Window:BindTheme(MainFrame, "BackgroundTransparency", function(_, transp)
+        return transp and 0.22 or 0.04
+    end)
+
+    local MainBgGrad = Create("UIGradient", {
+        Parent = MainFrame,
+        Rotation = 135,
+    })
+    Window:BindTheme(MainBgGrad, "Color", function(acc)
+        return ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(11, 11, 16)),
+            ColorSequenceKeypoint.new(0.62, Color3.fromRGB(10, 10, 14)),
+            ColorSequenceKeypoint.new(1, BlendColor(Color3.fromRGB(12, 12, 18), acc, 0.16)),
+        })
+    end)
+
+    local MainStroke = Create("UIStroke", {
+        Parent = MainFrame,
+        Thickness = 1.8,
+        Transparency = 0.15,
+        Color = Color3.fromRGB(255, 255, 255),
+    })
+
+    local MainStrokeGrad = Create("UIGradient", {
+        Parent = MainStroke,
+        Rotation = 0,
+    })
+    Window:BindTheme(MainStrokeGrad, "Color", function(acc)
+        return ColorSequence.new({
+            ColorSequenceKeypoint.new(0, acc),
+            ColorSequenceKeypoint.new(0.5, BlendColor(acc, Color3.fromRGB(255, 255, 255), 0.35)),
+            ColorSequenceKeypoint.new(1, BlendColor(acc, Color3.fromRGB(10, 10, 14), 0.75)),
+        })
+    end)
+
+    Tween(MainFrame, 0.5, { Size = WindowSize }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+    local ParticleLayer = Create("Frame", {
+        Name = "ParticleLayer",
+        Parent = MainFrame,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 1,
+    })
+
+    local ActiveParticles = {}
+    local LastParticleSpawn = 0
+    local StartTick = tick()
+
+    local Topbar = Create("Frame", {
+        Name = "Topbar",
+        Parent = MainFrame,
+        Size = UDim2.new(1, 0, 0, 54),
+        BackgroundColor3 = Color3.fromRGB(14, 14, 20),
+        BackgroundTransparency = 0.5,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+    }, {
+        Create("UIPadding", {
+            PaddingLeft = UDim.new(0, 14),
+            PaddingRight = UDim.new(0, 14),
+        }),
+    })
+    MakeDraggable(Topbar, MainFrame)
+
+    local TopLine = Create("Frame", {
+        Parent = MainFrame,
+        Position = UDim2.new(0, 12, 0, 54),
+        Size = UDim2.new(1, -24, 0, 1),
+        BorderSizePixel = 0,
+        BackgroundTransparency = 0.65,
+        ZIndex = 3,
+    })
+    Window:BindTheme(TopLine, "BackgroundColor3", function(acc) return acc end)
+
+    local LogoBadge = Create("Frame", {
+        Parent = Topbar,
+        Position = UDim2.new(0, 0, 0.5, -16),
+        Size = UDim2.fromOffset(32, 32),
+        BackgroundTransparency = 0.15,
+        ZIndex = 4,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 9) }),
+    })
+    local LogoStroke = Create("UIStroke", {
+        Parent = LogoBadge,
+        Thickness = 1.4,
+        Transparency = 0.2,
+    })
+    Window:BindTheme(LogoStroke, "Color", function(acc) return acc end)
+    Window:BindTheme(LogoBadge, "BackgroundColor3", function(acc)
+        return BlendColor(Color3.fromRGB(15, 15, 20), acc, 0.24)
+    end)
+
+    local LogoLetter = Create("TextLabel", {
+        Parent = LogoBadge,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = BadgeText,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 15,
+        ZIndex = 4,
+    })
+    Window:BindTheme(LogoLetter, "TextColor3", function(acc) return acc end)
+
+    local TitleLabel = Create("TextLabel", {
+        Parent = Topbar,
+        Position = UDim2.new(0, 44, 0, 8),
+        Size = UDim2.new(0, 0, 0, 20),
+        AutomaticSize = Enum.AutomaticSize.X,
+        BackgroundTransparency = 1,
+        Text = TitleText,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 15,
+        TextColor3 = Color3.fromRGB(245, 245, 250),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 4,
+    })
+
+    local VersionPill = Create("TextLabel", {
+        Parent = Topbar,
+        Position = UDim2.new(0, 44 + TitleLabel.TextBounds.X + 8, 0, 10),
+        Size = UDim2.fromOffset(34, 17),
+        BackgroundTransparency = 0.1,
+        Text = VersionText,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        ZIndex = 4,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+    })
+    Window:BindTheme(VersionPill, "BackgroundColor3", function(acc) return acc end)
+
+    TitleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        VersionPill.Position = UDim2.new(0, 44 + TitleLabel.AbsoluteSize.X + 8, 0, 10)
+    end)
+
+    local SubtitleLabel = Create("TextLabel", {
+        Parent = Topbar,
+        Position = UDim2.new(0, 44, 0, 29),
+        Size = UDim2.new(0, 0, 0, 14),
+        AutomaticSize = Enum.AutomaticSize.X,
+        BackgroundTransparency = 1,
+        Text = SubtitleText,
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextColor3 = Color3.fromRGB(165, 165, 182),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 4,
+    })
+
+    local TimerLabel = Create("TextLabel", {
+        Parent = Topbar,
+        Position = UDim2.new(0, 44 + SubtitleLabel.TextBounds.X + 10, 0, 29),
+        Size = UDim2.fromOffset(58, 14),
+        BackgroundTransparency = 1,
+        Text = "00:00:00",
+        Font = Enum.Font.GothamBold,
+        TextSize = 10.5,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 4,
+    })
+    Window:BindTheme(TimerLabel, "TextColor3", function(acc) return acc end)
+
+    SubtitleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        TimerLabel.Position = UDim2.new(0, 44 + SubtitleLabel.AbsoluteSize.X + 10, 0, 29)
+    end)
+
+    local ControlsHolder = Create("Frame", {
+        Parent = Topbar,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.fromOffset(102, 28),
+        BackgroundTransparency = 1,
+        ZIndex = 4,
+    }, {
+        Create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            Padding = UDim.new(0, 6),
+        }),
+    })
+
+    local function MakeControlBtn(iconId)
+        local btn = Create("TextButton", {
+            Parent = ControlsHolder,
+            Size = UDim2.fromOffset(28, 28),
+            BackgroundColor3 = Color3.fromRGB(24, 24, 34),
+            BackgroundTransparency = 0.35,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 5,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+        })
+        local ico = Create("ImageLabel", {
+            Parent = btn,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(14, 14),
+            BackgroundTransparency = 1,
+            Image = iconId,
+            ImageColor3 = Color3.fromRGB(220, 220, 232),
+            ZIndex = 6,
+        })
+        local st = Create("UIStroke", {
+            Parent = btn,
+            Thickness = 1,
+            Transparency = 0.65,
+        })
+        Window:BindTheme(st, "Color", function(acc) return acc end)
+
+        btn.MouseEnter:Connect(function()
+            Tween(btn, 0.15, { BackgroundTransparency = 0.1 })
+            Tween(ico, 0.15, { ImageColor3 = Color3.fromRGB(255, 255, 255) })
+            Tween(st, 0.15, { Transparency = 0.18 })
+        end)
+        btn.MouseLeave:Connect(function()
+            Tween(btn, 0.15, { BackgroundTransparency = 0.35 })
+            Tween(ico, 0.15, { ImageColor3 = Color3.fromRGB(220, 220, 232) })
+            Tween(st, 0.15, { Transparency = 0.65 })
+        end)
+        return btn, ico
+    end
+
+    local SizeBtn = MakeControlBtn(Icons.Resize)
+    local MinBtn, MinIcon = MakeControlBtn(Icons.Minimize)
+    local CloseBtn = MakeControlBtn(Icons.Close)
+
+    local SizeMenu = Create("Frame", {
+        Parent = MainFrame,
+        Position = UDim2.new(1, -128, 0, 58),
+        Size = UDim2.fromOffset(114, 128),
+        BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+        BackgroundTransparency = 0.1,
+        Visible = false,
+        ZIndex = 30,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+        Create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+        Create("UIListLayout", { Padding = UDim.new(0, 5) }),
+    })
+    local SizeMenuStroke = Create("UIStroke", { Parent = SizeMenu, Thickness = 1.2, Transparency = 0.35 })
+    Window:BindTheme(SizeMenuStroke, "Color", function(acc) return acc end)
+
+    local SizePresets = {
+        { Label = "Small",   Size = UDim2.fromOffset(440, 290) },
+        { Label = "Default", Size = WindowSize },
+        { Label = "Medium",  Size = UDim2.fromOffset(620, 410) },
+        { Label = "Large",   Size = UDim2.fromOffset(700, 460) },
+    }
+    for _, sp in ipairs(SizePresets) do
+        local opt = Create("TextButton", {
+            Parent = SizeMenu,
+            Size = UDim2.new(1, 0, 0, 25),
+            BackgroundColor3 = Color3.fromRGB(26, 26, 38),
+            BackgroundTransparency = 0.25,
+            Text = sp.Label,
+            Font = Enum.Font.GothamSemibold,
+            TextSize = 11.5,
+            TextColor3 = Color3.fromRGB(235, 235, 245),
+            AutoButtonColor = false,
+            ZIndex = 31,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+        })
+        opt.MouseButton1Click:Connect(function()
+            PlayClick()
+            Window.CurrentSize = sp.Size
+            Window.Minimized = false
+            MinIcon.Image = Icons.Minimize
+            Tween(MainFrame, 0.3, { Size = sp.Size }, Enum.EasingStyle.Back)
+            SizeMenu.Visible = false
+        end)
+    end
+
+    SizeBtn.MouseButton1Click:Connect(function()
+        PlayClick()
+        SizeMenu.Visible = not SizeMenu.Visible
+    end)
+
+    local BodyFrame = Create("Frame", {
+        Name = "Body",
+        Parent = MainFrame,
+        Position = UDim2.new(0, 0, 0, 56),
+        Size = UDim2.new(1, 0, 1, -56),
+        BackgroundTransparency = 1,
+        ZIndex = 3,
+    })
+
+    local Sidebar = Create("Frame", {
+        Name = "Sidebar",
+        Parent = BodyFrame,
+        Position = UDim2.new(0, 10, 0, 8),
+        Size = UDim2.new(0, SidebarWidth - 14, 1, -18),
+        BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+        BackgroundTransparency = 0.42,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+    })
+    local SidebarStroke = Create("UIStroke", {
+        Parent = Sidebar,
+        Thickness = 1,
+        Transparency = 0.72,
+    })
+    Window:BindTheme(SidebarStroke, "Color", function(acc) return acc end)
+
+    local SidebarScroll = Create("ScrollingFrame", {
+        Parent = Sidebar,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 2,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ZIndex = 4,
+    }, {
+        Create("UIPadding", {
+            PaddingTop = UDim.new(0, 8),
+            PaddingBottom = UDim.new(0, 8),
+            PaddingLeft = UDim.new(0, 7),
+            PaddingRight = UDim.new(0, 7),
+        }),
+        Create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 6),
+        }),
+    })
+    Window:BindTheme(SidebarScroll, "ScrollBarImageColor3", function(acc) return acc end)
+
+    local PagesHolder = Create("Frame", {
+        Name = "PagesHolder",
+        Parent = BodyFrame,
+        Position = UDim2.new(0, SidebarWidth + 4, 0, 8),
+        Size = UDim2.new(1, -(SidebarWidth + 14), 1, -18),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 3,
+    })
+
+    function Window:SetSidebarSide(side)
+        self.SidebarSide = side
+        if side == "Right" then
+            Tween(Sidebar, 0.28, { Position = UDim2.new(1, -(SidebarWidth - 4), 0, 8) })
+            Tween(PagesHolder, 0.28, { Position = UDim2.new(0, 10, 0, 8) })
+        else
+            Tween(Sidebar, 0.28, { Position = UDim2.new(0, 10, 0, 8) })
+            Tween(PagesHolder, 0.28, { Position = UDim2.new(0, SidebarWidth + 4, 0, 8) })
+        end
+    end
+
+    local FloatBtn = Create("TextButton", {
+        Name = "FloatingToggle",
+        Parent = ScreenGui,
+        Position = UDim2.new(0, 26, 0.5, -24),
+        Size = UDim2.fromOffset(48, 48),
+        BackgroundColor3 = Color3.fromRGB(12, 12, 18),
+        BackgroundTransparency = 0.12,
+        Text = BadgeText,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 20,
+        AutoButtonColor = false,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    Window:BindTheme(FloatBtn, "TextColor3", function(acc) return acc end)
+
+    local FloatStroke = Create("UIStroke", {
+        Parent = FloatBtn,
+        Thickness = 2,
+        Transparency = 0.1,
+        Color = Color3.fromRGB(255, 255, 255),
+    })
+    local FloatGrad = Create("UIGradient", {
+        Parent = FloatStroke,
+        Rotation = 0,
+    })
+    Window:BindTheme(FloatGrad, "Color", function(acc)
+        return ColorSequence.new({
+            ColorSequenceKeypoint.new(0, acc),
+            ColorSequenceKeypoint.new(0.5, BlendColor(acc, Color3.fromRGB(255, 255, 255), 0.4)),
+            ColorSequenceKeypoint.new(1, BlendColor(acc, Color3.fromRGB(15, 15, 22), 0.7)),
+        })
+    end)
+    MakeDraggable(FloatBtn, FloatBtn)
+
+    function Window:SetVisible(state)
+        self.Visible = state
+        if state then
+            MainFrame.Visible = true
+            local targetSize = self.Minimized and UDim2.fromOffset(self.CurrentSize.X.Offset, 54) or self.CurrentSize
+            MainFrame.Size = UDim2.fromOffset(targetSize.X.Offset * 0.9, targetSize.Y.Offset * 0.9)
+            Tween(MainFrame, 0.28, { Size = targetSize }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        else
+            Tween(MainFrame, 0.18, { Size = UDim2.fromOffset(self.CurrentSize.X.Offset * 0.9, self.CurrentSize.Y.Offset * 0.9) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            task.delay(0.18, function()
+                if not self.Visible then
+                    MainFrame.Visible = false
+                end
+            end)
+        end
+    end
+
+    function Window:Toggle()
+        self:SetVisible(not self.Visible)
+    end
+
+    FloatBtn.MouseButton1Click:Connect(function()
+        PlayClick()
+        Tween(FloatBtn, 0.1, { Size = UDim2.fromOffset(42, 42) })
+        task.delay(0.1, function()
+            Tween(FloatBtn, 0.18, { Size = UDim2.fromOffset(48, 48) }, Enum.EasingStyle.Back)
+        end)
+        Window:Toggle()
+    end)
+
+    function Window:Dialog(DCfg)
+        DCfg = DCfg or {}
+        if MainFrame:FindFirstChild("DialogOverlay") then return end
+
+        local Overlay = Create("Frame", {
+            Name = "DialogOverlay",
+            Parent = MainFrame,
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.fromRGB(6, 6, 10),
+            BackgroundTransparency = 1,
+            ZIndex = 40,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 14) }),
+        })
+        Tween(Overlay, 0.2, { BackgroundTransparency = 0.35 })
+
+        local Box = Create("Frame", {
+            Parent = Overlay,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(260, 130),
+            BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+            BackgroundTransparency = 0.08,
+            ZIndex = 41,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+        })
+        local bStroke = Create("UIStroke", { Parent = Box, Thickness = 1.4, Transparency = 0.25 })
+        Window:BindTheme(bStroke, "Color", function(acc) return acc end)
+
+        Create("TextLabel", {
+            Parent = Box,
+            Position = UDim2.new(0, 16, 0, 14),
+            Size = UDim2.new(1, -32, 0, 20),
+            BackgroundTransparency = 1,
+            Text = DCfg.Title or "Confirm",
+            Font = Enum.Font.GothamBold,
+            TextSize = 15,
+            TextColor3 = Color3.fromRGB(248, 248, 252),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 42,
+        })
+
+        Create("TextLabel", {
+            Parent = Box,
+            Position = UDim2.new(0, 16, 0, 38),
+            Size = UDim2.new(1, -32, 0, 36),
+            BackgroundTransparency = 1,
+            Text = DCfg.Text or "Are you sure?",
+            Font = Enum.Font.Gotham,
+            TextSize = 12,
+            TextColor3 = Color3.fromRGB(175, 175, 192),
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 42,
+        })
+
+        local BtnRow = Create("Frame", {
+            Parent = Box,
+            AnchorPoint = Vector2.new(0.5, 1),
+            Position = UDim2.new(0.5, 0, 1, -12),
+            Size = UDim2.new(1, -28, 0, 32),
+            BackgroundTransparency = 1,
+            ZIndex = 42,
+        }, {
+            Create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                Padding = UDim.new(0, 8),
+            }),
+        })
+
+        for _, opt in ipairs(DCfg.Options or { { Name = "OK" } }) do
+            local b = Create("TextButton", {
+                Parent = BtnRow,
+                Size = UDim2.fromOffset(90, 30),
+                BackgroundColor3 = opt.Primary and Window.Accent or Color3.fromRGB(32, 32, 44),
+                Text = opt.Name or "Option",
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+                ZIndex = 43,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            b.MouseButton1Click:Connect(function()
+                PlayClick()
+                Overlay:Destroy()
+                if opt.Callback then task.spawn(opt.Callback) end
+            end)
+        end
+
+        Box.Size = UDim2.fromOffset(230, 115)
+        Tween(Box, 0.22, { Size = UDim2.fromOffset(260, 130) }, Enum.EasingStyle.Back)
+    end
+
+    CloseBtn.MouseButton1Click:Connect(function()
+        PlayClick()
+        Window:Dialog({
+            Title = "Hide or Close",
+            Text = "Hide Oxygen Ui to the floating button, or destroy it?",
+            Options = {
+                { Name = "Hide", Callback = function() Window:SetVisible(false) end },
+                { Name = "Destroy", Primary = true, Callback = function() ScreenGui:Destroy() end },
+            },
+        })
+    end)
+
+    MinBtn.MouseButton1Click:Connect(function()
+        PlayClick()
+        Window.Minimized = not Window.Minimized
+        if Window.Minimized then
+            Tween(MainFrame, 0.25, { Size = UDim2.fromOffset(Window.CurrentSize.X.Offset, 54) })
+            MinIcon.Image = Icons.Resize
+        else
+            Tween(MainFrame, 0.28, { Size = Window.CurrentSize }, Enum.EasingStyle.Back)
+            MinIcon.Image = Icons.Minimize
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if not gameProcessed and input.KeyCode == Window.ToggleKey then
+            Window:Toggle()
+        end
+    end)
+
+    local HeartbeatConn = RunService.Heartbeat:Connect(function(dt)
+        if not MainFrame or not MainFrame.Parent then return end
+
+        MainStrokeGrad.Rotation = (MainStrokeGrad.Rotation + 75 * dt) % 360
+        FloatGrad.Rotation = (FloatGrad.Rotation + 90 * dt) % 360
+
+        local elapsed = tick() - StartTick
+        local h = math.floor(elapsed / 3600)
+        local m = math.floor((elapsed % 3600) / 60)
+        local s = math.floor(elapsed % 60)
+        TimerLabel.Text = string.format("%02d:%02d:%02d", h, m, s)
+
+        if EnableParticles and MainFrame.Visible and not Window.Minimized then
+            if tick() - LastParticleSpawn >= 0.22 and #ActiveParticles < 22 then
+                LastParticleSpawn = tick()
+                local cSize = ParticleLayer.AbsoluteSize
+                if cSize.X > 40 and cSize.Y > 40 then
+                    local sz = math.random(4, 8)
+                    local p = Create("Frame", {
+                        Parent = ParticleLayer,
+                        Size = UDim2.fromOffset(sz, sz),
+                        Position = UDim2.fromOffset(math.random(12, math.max(15, cSize.X - 12)), cSize.Y + 10),
+                        BackgroundColor3 = Window.Accent,
+                        BackgroundTransparency = 0.85,
+                        BorderSizePixel = 0,
+                        ZIndex = 1,
+                    }, {
+                        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                    })
+                    Tween(p, 0.6, { BackgroundTransparency = 0.38 })
+                    table.insert(ActiveParticles, {
+                        Frame = p,
+                        Speed = math.random(18, 34),
+                        Born = tick(),
+                        Life = math.random(4, 7),
+                    })
+                end
+            end
+
+            for i = #ActiveParticles, 1, -1 do
+                local pt = ActiveParticles[i]
+                local age = tick() - pt.Born
+                if not pt.Frame or not pt.Frame.Parent or age >= pt.Life or pt.Frame.Position.Y.Offset < -15 then
+                    if pt.Frame and pt.Frame.Parent then pt.Frame:Destroy() end
+                    table.remove(ActiveParticles, i)
+                else
+                    pt.Frame.BackgroundColor3 = Window.Accent
+                    pt.Frame.Position = UDim2.fromOffset(pt.Frame.Position.X.Offset, pt.Frame.Position.Y.Offset - pt.Speed * dt)
+                    if age > pt.Life * 0.75 then
+                        pt.Frame.BackgroundTransparency = math.clamp(0.38 + ((age - pt.Life * 0.75) / (pt.Life * 0.25)) * 0.62, 0, 1)
+                    end
+                end
+            end
+        end
+    end)
+
+    ScreenGui.Destroying:Connect(function()
+        if HeartbeatConn then HeartbeatConn:Disconnect() end
+    end)
+
+    local NotifyHolder = Create("Frame", {
+        Name = "Notifications",
+        Parent = ScreenGui,
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -18, 1, -18),
+        Size = UDim2.new(0, 290, 1, -36),
+        BackgroundTransparency = 1,
+    }, {
+        Create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            VerticalAlignment = Enum.VerticalAlignment.Bottom,
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            Padding = UDim.new(0, 8),
+        }),
+    })
+
+    function Window:Notify(Opts)
+        Opts = Opts or {}
+        local nTitle = Opts.Title or "Oxygen Ui"
+        local nDesc  = Opts.Desc or Opts.Content or ""
+        local nDur   = Opts.Duration or 3.5
+
+        local Card = Create("Frame", {
+            Parent = NotifyHolder,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = Color3.fromRGB(14, 14, 22),
+            BackgroundTransparency = 0.12,
+            ClipsDescendants = true,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+            Create("UIPadding", {
+                PaddingTop = UDim.new(0, 10),
+                PaddingBottom = UDim.new(0, 10),
+                PaddingLeft = UDim.new(0, 14),
+                PaddingRight = UDim.new(0, 12),
+            }),
+        })
+
+        local CardStroke = Create("UIStroke", {
+            Parent = Card,
+            Thickness = 1.2,
+            Transparency = 0.25,
+        })
+        Window:BindTheme(CardStroke, "Color", function(acc) return acc end)
+
+        local AccentBar = Create("Frame", {
+            Parent = Card,
+            Position = UDim2.new(0, -10, 0, 0),
+            Size = UDim2.new(0, 3, 1, 0),
+            BorderSizePixel = 0,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+        Window:BindTheme(AccentBar, "BackgroundColor3", function(acc) return acc end)
+
+        Create("TextLabel", {
+            Parent = Card,
+            Size = UDim2.new(1, 0, 0, 18),
+            BackgroundTransparency = 1,
+            Text = nTitle,
+            Font = Enum.Font.GothamBold,
+            TextSize = 13,
+            TextColor3 = Color3.fromRGB(245, 245, 250),
+            TextXAlignment = Enum.TextXAlignment.Left,
+        })
+
+        if nDesc ~= "" then
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 0, 0, 20),
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                Text = nDesc,
+                Font = Enum.Font.Gotham,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(180, 180, 198),
+                TextWrapped = true,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+        end
+
+        Card.Position = UDim2.new(1, 30, 0, 0)
+        Tween(Card, 0.25, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Back)
+
+        task.delay(nDur, function()
+            if Card and Card.Parent then
+                Tween(Card, 0.22, { BackgroundTransparency = 1 })
+                Tween(CardStroke, 0.22, { Transparency = 1 })
+                task.delay(0.24, function()
+                    if Card then Card:Destroy() end
+                end)
+            end
+        end)
+    end
+
+    function Window:Section(Cfg)
+        Cfg = Cfg or {}
+        return Create("TextLabel", {
+            Parent = SidebarScroll,
+            Size = UDim2.new(1, 0, 0, 20),
+            BackgroundTransparency = 1,
+            Text = string.upper(Cfg.Title or "SECTION"),
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(130, 130, 150),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 4,
+        }, {
+            Create("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4) }),
+        })
+    end
+
+    function Window:Tab(Cfg)
+        Cfg = Cfg or {}
+        local TabTitle = Cfg.Title or Cfg.Name or "Tab"
+        local TabDesc  = Cfg.Desc or Cfg.Subtitle or ""
+        local TabIcon  = Cfg.Icon or ""
+
+        local Tab = {
+            Title = TabTitle,
+            Window = Window,
+            Index = #Window.Tabs + 1,
+        }
+
+        local TabBtn = Create("TextButton", {
+            Parent = SidebarScroll,
+            Size = UDim2.new(1, 0, 0, 38),
+            BackgroundColor3 = Color3.fromRGB(24, 24, 34),
+            BackgroundTransparency = 1,
+            Text = "",
+            AutoButtonColor = false,
+            ClipsDescendants = true,
+            ZIndex = 4,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 9) }),
+        })
+
+        local TabGrad = Create("UIGradient", {
+            Parent = TabBtn,
+            Rotation = 0,
+        })
+        Window:BindTheme(TabGrad, "Color", function(acc)
+            return ColorSequence.new({
+                ColorSequenceKeypoint.new(0, acc),
+                ColorSequenceKeypoint.new(0.65, BlendColor(acc, Color3.fromRGB(20, 16, 24), 0.7)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 26)),
+            })
+        end)
+
+        local TabStroke = Create("UIStroke", {
+            Parent = TabBtn,
+            Thickness = 1.1,
+            Transparency = 1,
+        })
+        Window:BindTheme(TabStroke, "Color", function(acc) return acc end)
+
+        local ActiveBar = Create("Frame", {
+            Parent = TabBtn,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 5, 0.5, 0),
+            Size = UDim2.new(0, 3, 0, 0),
+            BorderSizePixel = 0,
+            ZIndex = 5,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+        Window:BindTheme(ActiveBar, "BackgroundColor3", function(acc) return acc end)
+
+        local IconWidget = MakeIconWidget(TabBtn, TabIcon, 15, Color3.fromRGB(160, 160, 178))
+        IconWidget.AnchorPoint = Vector2.new(0, 0.5)
+        IconWidget.Position = UDim2.new(0, 14, 0.5, 0)
+        IconWidget.ZIndex = 5
+
+        local BtnText = Create("TextLabel", {
+            Parent = TabBtn,
+            Position = UDim2.new(0, 34, 0, 0),
+            Size = UDim2.new(1, -40, 1, 0),
+            BackgroundTransparency = 1,
+            Text = TabTitle,
+            Font = Enum.Font.GothamSemibold,
+            TextSize = 12.5,
+            TextColor3 = Color3.fromRGB(168, 168, 184),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 5,
+        })
+
+        local PageWrapper = Create("CanvasGroup", {
+            Parent = PagesHolder,
+            Size = UDim2.fromScale(1, 1),
+            AnchorPoint = Vector2.new(0, 0.06),
+            Position = UDim2.new(0, 0, 0, 0),
+            BackgroundTransparency = 1,
+            GroupTransparency = 1,
+            Visible = false,
+            ZIndex = 4,
+        })
+
+        local PageHeader = Create("Frame", {
+            Parent = PageWrapper,
+            Size = UDim2.new(1, 0, 0, TabDesc ~= "" and 44 or 32),
+            BackgroundTransparency = 1,
+        })
+        local HeaderIcon = MakeIconWidget(PageHeader, TabIcon, 16, Window.Accent)
+        HeaderIcon.AnchorPoint = Vector2.new(0, 0.5)
+        HeaderIcon.Position = UDim2.new(0, 2, 0, 12)
+        Window:BindTheme(HeaderIcon, HeaderIcon:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3", function(acc) return acc end)
+
+        Create("TextLabel", {
+            Parent = PageHeader,
+            Position = UDim2.new(0, 22, 0, 2),
+            Size = UDim2.new(1, -26, 0, 20),
+            BackgroundTransparency = 1,
+            Text = TabTitle,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 16,
+            TextColor3 = Color3.fromRGB(248, 248, 252),
+            TextXAlignment = Enum.TextXAlignment.Left,
+        })
+
+        if TabDesc ~= "" then
+            Create("TextLabel", {
+                Parent = PageHeader,
+                Position = UDim2.new(0, 2, 0, 24),
+                Size = UDim2.new(1, -4, 0, 14),
+                BackgroundTransparency = 1,
+                Text = TabDesc,
+                Font = Enum.Font.Gotham,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(150, 150, 168),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+        end
+
+        Create("Frame", {
+            Parent = PageHeader,
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 1),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.9,
+            BorderSizePixel = 0,
+        })
+
+        local PageScroll = Create("ScrollingFrame", {
+            Parent = PageWrapper,
+            Position = UDim2.new(0, 0, 0, (TabDesc ~= "" and 48 or 36)),
+            Size = UDim2.new(1, 0, 1, -(TabDesc ~= "" and 48 or 36)),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        }, {
+            Create("UIPadding", {
+                PaddingTop = UDim.new(0, 4),
+                PaddingBottom = UDim.new(0, 10),
+                PaddingLeft = UDim.new(0, 2),
+                PaddingRight = UDim.new(0, 6),
+            }),
+            Create("UIListLayout", {
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 8),
+            }),
+        })
+        Window:BindTheme(PageScroll, "ScrollBarImageColor3", function(acc) return acc end)
+
+        function Tab:_UpdateActiveVisuals(dur)
+            dur = dur or 0.22
+            local isActive = (Window.ActiveTab == self)
+            local iconProp = IconWidget:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"
+            if isActive then
+                Tween(TabBtn, dur, { BackgroundTransparency = 0.25 })
+                Tween(TabStroke, dur, { Transparency = 0.35 })
+                Tween(ActiveBar, dur, { Size = UDim2.new(0, 3, 0, 18) }, Enum.EasingStyle.Back)
+                Tween(BtnText, dur, { TextColor3 = Color3.fromRGB(255, 255, 255) })
+                Tween(IconWidget, dur, { [iconProp] = Color3.fromRGB(255, 255, 255) })
+            else
+                Tween(TabBtn, dur, { BackgroundTransparency = 1 })
+                Tween(TabStroke, dur, { Transparency = 1 })
+                Tween(ActiveBar, dur, { Size = UDim2.new(0, 3, 0, 0) })
+                Tween(BtnText, dur, { TextColor3 = Color3.fromRGB(168, 168, 184) })
+                Tween(IconWidget, dur, { [iconProp] = Color3.fromRGB(160, 160, 178) })
+            end
+        end
+
+        function Tab:Select()
+            if Window.ActiveTab == self then return end
+            local prevTab = Window.ActiveTab
+            Window.ActiveTab = self
+
+            if prevTab then
+                prevTab:_UpdateActiveVisuals(0.2)
+                prevTab._PageWrapper.Visible = false
+                prevTab._PageWrapper.AnchorPoint = Vector2.new(0, 0.06)
+                prevTab._PageWrapper.GroupTransparency = 1
+            end
+
+            self:_UpdateActiveVisuals(0.25)
+
+            PageWrapper.AnchorPoint = Vector2.new(0, 0.06)
+            PageWrapper.GroupTransparency = 1
+            PageWrapper.Visible = true
+
+            Tween(PageWrapper, 0.26, {
+                AnchorPoint = Vector2.new(0, 0),
+                GroupTransparency = 0,
+            }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        end
+
+        Tab._PageWrapper = PageWrapper
+        Tab.Container = PageScroll
+
+        TabBtn.MouseEnter:Connect(function()
+            if Window.ActiveTab ~= Tab then
+                Tween(TabBtn, 0.15, { BackgroundTransparency = 0.72 })
+                Tween(BtnText, 0.15, { TextColor3 = Color3.fromRGB(230, 230, 240) })
+            end
+        end)
+        TabBtn.MouseLeave:Connect(function()
+            if Window.ActiveTab ~= Tab then
+                Tween(TabBtn, 0.15, { BackgroundTransparency = 1 })
+                Tween(BtnText, 0.15, { TextColor3 = Color3.fromRGB(168, 168, 184) })
+            end
+        end)
+        TabBtn.MouseButton1Click:Connect(function()
+            PlayClick()
+            Tab:Select()
+        end)
+
+        table.insert(Window.Tabs, Tab)
+        if #Window.Tabs == 1 then
+            Tab:Select()
+        end
+
+        local function MakeCard(height)
+            local card = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, height or 48),
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.3,
+                ClipsDescendants = true,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+            })
+
+            local grad = Create("UIGradient", {
+                Parent = card,
+                Rotation = 90,
+            })
+            Window:BindTheme(grad, "Color", function(acc)
+                return ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 18, 26)),
+                    ColorSequenceKeypoint.new(1, BlendColor(Color3.fromRGB(16, 16, 24), acc, 0.12)),
+                })
+            end)
+
+            local stroke = Create("UIStroke", {
+                Parent = card,
+                Thickness = 1,
+                Transparency = 0.62,
+            })
+            Window:BindTheme(stroke, "Color", function(acc) return acc end)
+
+            local leftBar = Create("Frame", {
+                Parent = card,
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 6, 0.5, 0),
+                Size = UDim2.new(0, 3, 0, 20),
+                BorderSizePixel = 0,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            Window:BindTheme(leftBar, "BackgroundColor3", function(acc) return acc end)
+
+            return card, stroke
+        end
+
+        function Tab:Section(ECfg)
+            ECfg = ECfg or {}
+            local sec = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 24),
+                BackgroundTransparency = 1,
+            })
+            local txt = Create("TextLabel", {
+                Parent = sec,
+                Position = UDim2.new(0, 4, 0, 2),
+                Size = UDim2.new(1, -8, 1, 0),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Section",
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(txt, "TextColor3", function(acc) return BlendColor(acc, Color3.fromRGB(255, 255, 255), 0.25) end)
+            return sec
+        end
+
+        function Tab:Paragraph(ECfg)
+            ECfg = ECfg or {}
+            local Card = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.34,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 10),
+                    PaddingBottom = UDim.new(0, 10),
+                    PaddingLeft = UDim.new(0, 16),
+                    PaddingRight = UDim.new(0, 12),
+                }),
+            })
+            local st = Create("UIStroke", { Parent = Card, Thickness = 1, Transparency = 0.7 })
+            Window:BindTheme(st, "Color", function(acc) return acc end)
+
+            local bar = Create("Frame", {
+                Parent = Card,
+                Position = UDim2.new(0, -10, 0, 0),
+                Size = UDim2.new(0, 3, 1, 0),
+                BorderSizePixel = 0,
+            }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            Window:BindTheme(bar, "BackgroundColor3", function(acc) return acc end)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Size = UDim2.new(1, 0, 0, 18),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Info",
+                Font = Enum.Font.GothamBold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            if ECfg.Desc and ECfg.Desc ~= "" then
+                Create("TextLabel", {
+                    Parent = Card,
+                    Position = UDim2.new(0, 0, 0, 20),
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    Text = ECfg.Desc,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 11.5,
+                    TextColor3 = Color3.fromRGB(170, 170, 188),
+                    TextWrapped = true,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+            end
+            return Card
+        end
+
+        function Tab:Button(ECfg)
+            ECfg = ECfg or {}
+            local hasDesc = (ECfg.Desc and ECfg.Desc ~= "")
+            local Card, Stroke = MakeCard(hasDesc and 54 or 42)
+
+            local ClickBtn = Create("TextButton", {
+                Parent = Card,
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                Text = "",
+            })
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, hasDesc and 8 or 0),
+                Size = UDim2.new(1, -50, 0, hasDesc and 18 or 42),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Button",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            if hasDesc then
+                Create("TextLabel", {
+                    Parent = Card,
+                    Position = UDim2.new(0, 18, 0, 27),
+                    Size = UDim2.new(1, -50, 0, 16),
+                    BackgroundTransparency = 1,
+                    Text = ECfg.Desc,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 11,
+                    TextColor3 = Color3.fromRGB(155, 155, 172),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+            end
+
+            local Chevron = Create("ImageLabel", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -14, 0.5, 0),
+                Size = UDim2.fromOffset(14, 14),
+                BackgroundTransparency = 1,
+                Image = Icons.ChevronRight,
+                ImageColor3 = Color3.fromRGB(190, 190, 205),
+            })
+
+            ClickBtn.MouseEnter:Connect(function()
+                Tween(Stroke, 0.15, { Transparency = 0.18 })
+                Tween(Chevron, 0.15, { Position = UDim2.new(1, -10, 0.5, 0), ImageColor3 = Color3.fromRGB(255, 255, 255) })
+            end)
+            ClickBtn.MouseLeave:Connect(function()
+                Tween(Stroke, 0.15, { Transparency = 0.62 })
+                Tween(Chevron, 0.15, { Position = UDim2.new(1, -14, 0.5, 0), ImageColor3 = Color3.fromRGB(190, 190, 205) })
+            end)
+            ClickBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                Tween(Card, 0.08, { BackgroundTransparency = 0.08 })
+                Tween(Chevron, 0.08, { Position = UDim2.new(1, -7, 0.5, 0) })
+                task.delay(0.1, function()
+                    Tween(Card, 0.18, { BackgroundTransparency = 0.3 })
+                    Tween(Chevron, 0.18, { Position = UDim2.new(1, -14, 0.5, 0) })
+                end)
+                if ECfg.Callback then task.spawn(ECfg.Callback) end
+            end)
+            return Card
+        end
+
+        function Tab:Toggle(ECfg)
+            ECfg = ECfg or {}
+            local state = (ECfg.Default == true)
+            local hasDesc = (ECfg.Desc and ECfg.Desc ~= "")
+            local Card, Stroke = MakeCard(hasDesc and 54 or 44)
+
+            local ClickBtn = Create("TextButton", {
+                Parent = Card,
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                Text = "",
+            })
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, hasDesc and 8 or 0),
+                Size = UDim2.new(1, -76, 0, hasDesc and 18 or 44),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Toggle",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            if hasDesc then
+                Create("TextLabel", {
+                    Parent = Card,
+                    Position = UDim2.new(0, 18, 0, 27),
+                    Size = UDim2.new(1, -76, 0, 16),
+                    BackgroundTransparency = 1,
+                    Text = ECfg.Desc,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 11,
+                    TextColor3 = Color3.fromRGB(155, 155, 172),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+            end
+
+            local SwitchBg = Create("Frame", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -14, 0.5, 0),
+                Size = UDim2.fromOffset(42, 22),
+                BackgroundColor3 = state and Window.Accent or Color3.fromRGB(36, 36, 48),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            Window:BindTheme(SwitchBg, "BackgroundColor3", function(acc)
+                return state and acc or Color3.fromRGB(36, 36, 48)
+            end)
+
+            local Knob = Create("Frame", {
+                Parent = SwitchBg,
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = state and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+                Size = UDim2.fromOffset(16, 16),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+
+            local ToggleObj = {}
+            function ToggleObj:Set(val, skipCallback)
+                state = (val == true)
+                Tween(SwitchBg, 0.2, { BackgroundColor3 = state and Window.Accent or Color3.fromRGB(36, 36, 48) })
+                Tween(Knob, 0.2, { Position = state and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, Enum.EasingStyle.Back)
+                if not skipCallback and ECfg.Callback then
+                    task.spawn(ECfg.Callback, state)
+                end
+            end
+            function ToggleObj:Get() return state end
+
+            ClickBtn.MouseEnter:Connect(function() Tween(Stroke, 0.15, { Transparency = 0.22 }) end)
+            ClickBtn.MouseLeave:Connect(function() Tween(Stroke, 0.15, { Transparency = 0.62 }) end)
+            ClickBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                ToggleObj:Set(not state)
+            end)
+
+            return ToggleObj
+        end
+
+        function Tab:Slider(ECfg)
+            ECfg = ECfg or {}
+            local minV = ECfg.Min or 0
+            local maxV = ECfg.Max or 100
+            local step = ECfg.Step or 1
+            local suffix = ECfg.Suffix or ""
+            local value = math.clamp(ECfg.Default or minV, minV, maxV)
+
+            local Card = MakeCard(62)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, 8),
+                Size = UDim2.new(1, -90, 0, 18),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Slider",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local ValBadge = Create("TextLabel", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -14, 0, 8),
+                Size = UDim2.fromOffset(58, 18),
+                BackgroundColor3 = Color3.fromRGB(24, 24, 34),
+                BackgroundTransparency = 0.2,
+                Text = tostring(value) .. suffix,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(245, 245, 250),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            })
+            local valScale = Create("UIScale", { Parent = ValBadge, Scale = 1 })
+
+            local Track = Create("Frame", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, 38),
+                Size = UDim2.new(1, -34, 0, 8),
+                BackgroundColor3 = Color3.fromRGB(32, 32, 44),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+
+            local Fill = Create("Frame", {
+                Parent = Track,
+                Size = UDim2.new((value - minV) / math.max(maxV - minV, 0.0001), 0, 1, 0),
+                BorderSizePixel = 0,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            Window:BindTheme(Fill, "BackgroundColor3", function(acc) return acc end)
+
+            Create("Frame", {
+                Parent = Fill,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.fromOffset(14, 14),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+
+            local SliderObj = {}
+            local function SetFromAlpha(alpha, fire)
+                alpha = math.clamp(alpha, 0, 1)
+                local raw = minV + (maxV - minV) * alpha
+                local stepped = math.floor((raw / step) + 0.5) * step
+                value = math.clamp(tonumber(string.format("%.3f", stepped)), minV, maxV)
+                local pct = (value - minV) / math.max(maxV - minV, 0.0001)
+                Tween(Fill, 0.08, { Size = UDim2.new(pct, 0, 1, 0) })
+                if ValBadge.Text ~= tostring(value) .. suffix then
+                    ValBadge.Text = tostring(value) .. suffix
+                    valScale.Scale = 1.15
+                    Tween(valScale, 0.14, { Scale = 1 })
+                end
+                if fire and ECfg.Callback then
+                    task.spawn(ECfg.Callback, value)
+                end
+            end
+
+            function SliderObj:Set(v)
+                local pct = (math.clamp(v, minV, maxV) - minV) / math.max(maxV - minV, 0.0001)
+                SetFromAlpha(pct, true)
+            end
+            function SliderObj:Get() return value end
+
+            local sliding = false
+            local Hitbox = Create("TextButton", {
+                Parent = Track,
+                Position = UDim2.new(0, 0, 0.5, -12),
+                Size = UDim2.new(1, 0, 0, 24),
+                BackgroundTransparency = 1,
+                Text = "",
+            })
+            Hitbox.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    sliding = true
+                    local alpha = (input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1)
+                    SetFromAlpha(alpha, true)
+                end
+            end)
+            UserInputService.InputChanged:Connect(function(input)
+                if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                    local alpha = (input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1)
+                    SetFromAlpha(alpha, true)
+                end
+            end)
+            UserInputService.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    sliding = false
+                end
+            end)
+
+            return SliderObj
+        end
+
+        function Tab:Dropdown(ECfg)
+            ECfg = ECfg or {}
+            local options = ECfg.Options or ECfg.List or {}
+            local selected = ECfg.Default or options[1] or "None"
+            local open = false
+
+            local Wrapper = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 46),
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.3,
+                ClipsDescendants = true,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+            })
+            local st = Create("UIStroke", { Parent = Wrapper, Thickness = 1, Transparency = 0.62 })
+            Window:BindTheme(st, "Color", function(acc) return acc end)
+
+            local leftBar = Create("Frame", {
+                Parent = Wrapper,
+                Position = UDim2.new(0, 6, 0, 13),
+                Size = UDim2.new(0, 3, 0, 20),
+                BorderSizePixel = 0,
+            }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            Window:BindTheme(leftBar, "BackgroundColor3", function(acc) return acc end)
+
+            local HeaderBtn = Create("TextButton", {
+                Parent = Wrapper,
+                Size = UDim2.new(1, 0, 0, 46),
+                BackgroundTransparency = 1,
+                Text = "",
+            })
+
+            Create("TextLabel", {
+                Parent = HeaderBtn,
+                Position = UDim2.new(0, 18, 0, 0),
+                Size = UDim2.new(0.55, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Dropdown",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local SelectedLbl = Create("TextLabel", {
+                Parent = HeaderBtn,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -30, 0.5, 0),
+                Size = UDim2.new(0.38, 0, 0, 22),
+                BackgroundTransparency = 1,
+                Text = tostring(selected),
+                Font = Enum.Font.Gotham,
+                TextSize = 11.5,
+                TextColor3 = Color3.fromRGB(180, 180, 198),
+                TextXAlignment = Enum.TextXAlignment.Right,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+            })
+
+            local Arrow = Create("ImageLabel", {
+                Parent = HeaderBtn,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -12, 0.5, 0),
+                Size = UDim2.fromOffset(14, 14),
+                BackgroundTransparency = 1,
+                Image = Icons.ChevronDown,
+                ImageColor3 = Color3.fromRGB(185, 185, 202),
+            })
+
+            local ListHolder = Create("Frame", {
+                Parent = Wrapper,
+                Position = UDim2.new(0, 12, 0, 48),
+                Size = UDim2.new(1, -24, 0, 0),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIListLayout", {
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 4),
+                }),
+            })
+
+            local function RebuildOptions(newOpts)
+                for _, c in ipairs(ListHolder:GetChildren()) do
+                    if c:IsA("TextButton") then c:Destroy() end
+                end
+                options = newOpts
+                for _, opt in ipairs(options) do
+                    local optBtn = Create("TextButton", {
+                        Parent = ListHolder,
+                        Size = UDim2.new(1, 0, 0, 28),
+                        BackgroundColor3 = Color3.fromRGB(24, 24, 36),
+                        BackgroundTransparency = 0.25,
+                        Text = "  " .. tostring(opt),
+                        Font = Enum.Font.Gotham,
+                        TextSize = 12,
+                        TextColor3 = (opt == selected) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 185, 202),
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        AutoButtonColor = false,
+                    }, {
+                        Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+                    })
+                    optBtn.MouseButton1Click:Connect(function()
+                        PlayClick()
+                        selected = opt
+                        SelectedLbl.Text = tostring(opt)
+                        open = false
+                        Tween(Wrapper, 0.22, { Size = UDim2.new(1, 0, 0, 46) })
+                        Tween(Arrow, 0.2, { Rotation = 0 })
+                        if ECfg.Callback then task.spawn(ECfg.Callback, opt) end
+                    end)
+                end
+            end
+
+            RebuildOptions(options)
+
+            HeaderBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                open = not open
+                local targetH = open and (54 + #options * 32) or 46
+                Tween(Wrapper, 0.24, { Size = UDim2.new(1, 0, 0, math.min(targetH, 230)) })
+                Tween(Arrow, 0.2, { Rotation = open and 180 or 0 })
+            end)
+
+            return {
+                Refresh = function(_, newOpts) RebuildOptions(newOpts) end,
+                Get = function() return selected end,
+            }
+        end
+
+        function Tab:Input(ECfg)
+            ECfg = ECfg or {}
+            local Card = MakeCard(50)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, 0),
+                Size = UDim2.new(0.45, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Input",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local Box = Create("TextBox", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -12, 0.5, 0),
+                Size = UDim2.new(0.46, 0, 0, 28),
+                BackgroundColor3 = Color3.fromRGB(24, 24, 34),
+                BackgroundTransparency = 0.2,
+                Text = ECfg.Default or "",
+                PlaceholderText = ECfg.Placeholder or "Type here...",
+                PlaceholderColor3 = Color3.fromRGB(120, 120, 138),
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextColor3 = Color3.fromRGB(245, 245, 250),
+                ClearTextOnFocus = false,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+                Create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+            })
+            local bStroke = Create("UIStroke", { Parent = Box, Thickness = 1, Transparency = 0.65 })
+            Window:BindTheme(bStroke, "Color", function(acc) return acc end)
+
+            Box.Focused:Connect(function() Tween(bStroke, 0.15, { Transparency = 0.1 }) end)
+            Box.FocusLost:Connect(function()
+                Tween(bStroke, 0.15, { Transparency = 0.65 })
+                if ECfg.Callback then task.spawn(ECfg.Callback, Box.Text) end
+            end)
+            return Box
+        end
+
+        function Tab:Keybind(ECfg)
+            ECfg = ECfg or {}
+            local currentKey = ECfg.Default or Enum.KeyCode.RightControl
+            local listening = false
+            local Card = MakeCard(46)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, 0),
+                Size = UDim2.new(0.6, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Keybind",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local BindBtn = Create("TextButton", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -12, 0.5, 0),
+                Size = UDim2.fromOffset(92, 26),
+                BackgroundColor3 = Color3.fromRGB(26, 26, 36),
+                BackgroundTransparency = 0.15,
+                Text = currentKey.Name,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(245, 245, 250),
+                AutoButtonColor = false,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+            })
+            local kStroke = Create("UIStroke", { Parent = BindBtn, Thickness = 1, Transparency = 0.45 })
+            Window:BindTheme(kStroke, "Color", function(acc) return acc end)
+
+            BindBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                listening = true
+                BindBtn.Text = "..."
+            end)
+
+            UserInputService.InputBegan:Connect(function(input, gp)
+                if listening and input.UserInputType == Enum.UserInputType.Keyboard then
+                    listening = false
+                    currentKey = input.KeyCode
+                    BindBtn.Text = currentKey.Name
+                    if ECfg.ChangedCallback then task.spawn(ECfg.ChangedCallback, currentKey) end
+                elseif not gp and not listening and input.KeyCode == currentKey then
+                    if ECfg.Callback then task.spawn(ECfg.Callback, currentKey) end
+                end
+            end)
+
+            return BindBtn
+        end
+
+        function Tab:AddInfoPlayer()
+            local Card = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 108),
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.28,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+            })
+            local cStroke = Create("UIStroke", { Parent = Card, Thickness = 1.4, Transparency = 0.25, Color = Color3.fromRGB(255, 255, 255) })
+            local cGrad = Create("UIGradient", { Parent = cStroke, Rotation = 0 })
+            Window:BindTheme(cGrad, "Color", function(acc)
+                return ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, acc),
+                    ColorSequenceKeypoint.new(0.5, BlendColor(acc, Color3.fromRGB(255, 255, 255), 0.35)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 28)),
+                })
+            end)
+
+            local AvatarRing = Create("Frame", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 14, 0.5, 0),
+                Size = UDim2.fromOffset(68, 68),
+                BackgroundColor3 = Color3.fromRGB(22, 22, 32),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            local rStroke = Create("UIStroke", { Parent = AvatarRing, Thickness = 1.6, Transparency = 0.2 })
+            Window:BindTheme(rStroke, "Color", function(acc) return acc end)
+
+            local AvatarImg = Create("ImageLabel", {
+                Parent = AvatarRing,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.new(1, -6, 1, -6),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            task.spawn(function()
+                local ok, thumb = pcall(function()
+                    return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size180x180)
+                end)
+                if ok and thumb then AvatarImg.Image = thumb end
+            end)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 96, 0, 16),
+                Size = UDim2.new(1, -110, 0, 20),
+                BackgroundTransparency = 1,
+                Text = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")",
+                Font = Enum.Font.GothamBold,
+                TextSize = 13.5,
+                TextColor3 = Color3.fromRGB(248, 248, 252),
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+            })
+
+            local InfoSub = Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 96, 0, 40),
+                Size = UDim2.new(1, -110, 0, 52),
+                BackgroundTransparency = 1,
+                Text = "ID: " .. tostring(LocalPlayer.UserId),
+                Font = Enum.Font.Gotham,
+                TextSize = 11.5,
+                TextColor3 = Color3.fromRGB(175, 175, 195),
+                TextWrapped = true,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+            })
+
+            local conn
+            conn = RunService.Heartbeat:Connect(function(dt)
+                if not Card or not Card.Parent then
+                    conn:Disconnect()
+                    return
+                end
+                cGrad.Rotation = (cGrad.Rotation + 75 * dt) % 360
+                InfoSub.Text = string.format("ID: %d\nDate: %s  |  Time: %s", LocalPlayer.UserId, os.date("%d/%m/%Y"), os.date("%H:%M:%S"))
+            end)
+
+            return Card
+        end
+
+        function Tab:AddDiscordInvite(ECfg)
+            ECfg = ECfg or {}
+            local dTitle  = ECfg.Title or "Discord Community"
+            local dDesc   = ECfg.Desc or "Join our official server for updates"
+            local dInvite = ECfg.Invite or "https://discord.gg/oxygenui"
+
+            local Card = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 82),
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.26,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+            })
+            local dStroke = Create("UIStroke", { Parent = Card, Thickness = 1.4, Transparency = 0.25, Color = Color3.fromRGB(255, 255, 255) })
+            local dGrad = Create("UIGradient", { Parent = dStroke, Rotation = 0 })
+            Window:BindTheme(dGrad, "Color", function(acc)
+                return ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, acc),
+                    ColorSequenceKeypoint.new(0.5, BlendColor(acc, Color3.fromRGB(255, 255, 255), 0.35)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 28)),
+                })
+            end)
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 14, 0, 10),
+                Size = UDim2.new(1, -120, 0, 18),
+                BackgroundTransparency = 1,
+                Text = dTitle,
+                Font = Enum.Font.GothamBold,
+                TextSize = 13.5,
+                TextColor3 = Color3.fromRGB(248, 248, 252),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 14, 0, 30),
+                Size = UDim2.new(1, -120, 0, 16),
+                BackgroundTransparency = 1,
+                Text = dDesc,
+                Font = Enum.Font.Gotham,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(170, 170, 190),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local InviteUrlLbl = Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 14, 0, 52),
+                Size = UDim2.new(1, -120, 0, 16),
+                BackgroundTransparency = 1,
+                Text = dInvite,
+                Font = Enum.Font.GothamBold,
+                TextSize = 10.5,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(InviteUrlLbl, "TextColor3", function(acc) return acc end)
+
+            local JoinBtn = Create("TextButton", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -14, 0.5, 0),
+                Size = UDim2.fromOffset(88, 32),
+                Text = "Join",
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            Window:BindTheme(JoinBtn, "BackgroundColor3", function(acc) return acc end)
+
+            local conn
+            conn = RunService.Heartbeat:Connect(function(dt)
+                if not Card or not Card.Parent then
+                    conn:Disconnect()
+                    return
+                end
+                dGrad.Rotation = (dGrad.Rotation + 85 * dt) % 360
+            end)
+
+            JoinBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                if setclipboard then pcall(setclipboard, dInvite) end
+                JoinBtn.Text = "Copied"
+                task.delay(2, function()
+                    if JoinBtn and JoinBtn.Parent then JoinBtn.Text = "Join" end
+                end)
+            end)
+
+            return Card
+        end
+
+        function Tab:AddButtonFPS(ECfg)
+            ECfg = ECfg or {}
+            local Card = MakeCard(46)
+            Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 18, 0, 0),
+                Size = UDim2.new(0.6, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Text = ECfg.Title or "Live FPS",
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(242, 242, 248),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            local FpsVal = Create("TextLabel", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -14, 0.5, 0),
+                Size = UDim2.fromOffset(72, 24),
+                BackgroundColor3 = Color3.fromRGB(24, 24, 36),
+                Text = "60 FPS",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+            })
+            Window:BindTheme(FpsVal, "TextColor3", function(acc) return acc end)
+
+            local frames, last = 0, tick()
+            local conn
+            conn = RunService.Heartbeat:Connect(function()
+                if not Card or not Card.Parent then conn:Disconnect() return end
+                frames = frames + 1
+                if tick() - last >= 1 then
+                    FpsVal.Text = tostring(frames) .. " FPS"
+                    frames = 0
+                    last = tick()
+                end
+            end)
+            return Card
+        end
+
+        function Tab:AddThemeSelector(ECfg)
+            ECfg = ECfg or {}
+            local blockTitle = ECfg.Title or "Theme and UI Settings"
+            local blockDesc  = ECfg.Desc or "Select any color to recolor the entire Oxygen Ui live"
+
+            local PaletteCard = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundColor3 = Color3.fromRGB(16, 16, 24),
+                BackgroundTransparency = 0.28,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 12),
+                    PaddingBottom = UDim.new(0, 12),
+                    PaddingLeft = UDim.new(0, 14),
+                    PaddingRight = UDim.new(0, 14),
+                }),
+            })
+            local pStroke = Create("UIStroke", { Parent = PaletteCard, Thickness = 1.2, Transparency = 0.42 })
+            Window:BindTheme(pStroke, "Color", function(acc) return acc end)
+
+            local HeaderRow = Create("Frame", {
+                Parent = PaletteCard,
+                Size = UDim2.new(1, 0, 0, 34),
+                BackgroundTransparency = 1,
+            })
+
+            Create("TextLabel", {
+                Parent = HeaderRow,
+                Size = UDim2.new(1, 0, 0, 18),
+                BackgroundTransparency = 1,
+                Text = blockTitle,
+                Font = Enum.Font.GothamBold,
+                TextSize = 13.5,
+                TextColor3 = Color3.fromRGB(248, 248, 252),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Create("TextLabel", {
+                Parent = HeaderRow,
+                Position = UDim2.new(0, 0, 0, 18),
+                Size = UDim2.new(1, 0, 0, 14),
+                BackgroundTransparency = 1,
+                Text = blockDesc,
+                Font = Enum.Font.Gotham,
+                TextSize = 11,
+                TextColor3 = Color3.fromRGB(165, 165, 182),
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+
+            local GridHolder = Create("Frame", {
+                Parent = PaletteCard,
+                Position = UDim2.new(0, 0, 0, 42),
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIGridLayout", {
+                    CellSize = UDim2.fromOffset(36, 36),
+                    CellPadding = UDim.fromOffset(8, 8),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                }),
+            })
+
+            local swatchRings = {}
+            for _, preset in ipairs(OxygenUi.Presets) do
+                local Swatch = Create("TextButton", {
+                    Parent = GridHolder,
+                    BackgroundColor3 = preset.Color,
+                    Text = "",
+                    AutoButtonColor = false,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 9) }),
+                })
+                local ring = Create("UIStroke", {
+                    Parent = Swatch,
+                    Thickness = 2,
+                    Color = Color3.fromRGB(255, 255, 255),
+                    Transparency = (preset.Color == Window.Accent) and 0 or 1,
+                })
+                table.insert(swatchRings, { Ring = ring, Color = preset.Color })
+
+                Swatch.MouseEnter:Connect(function()
+                    Tween(Swatch, 0.14, { BackgroundTransparency = 0.15 })
+                end)
+                Swatch.MouseLeave:Connect(function()
+                    Tween(Swatch, 0.14, { BackgroundTransparency = 0 })
+                end)
+                Swatch.MouseButton1Click:Connect(function()
+                    PlayClick()
+                    Window:SetAccentColor(preset.Color, false)
+                    for _, item in ipairs(swatchRings) do
+                        Tween(item.Ring, 0.2, { Transparency = (item.Color == preset.Color) and 0 or 1 })
+                    end
+                    if ECfg.OnColorChanged then
+                        task.spawn(ECfg.OnColorChanged, preset.Color, preset.Name)
+                    end
+                end)
+            end
+
+            Tab:Toggle({
+                Title = "Glass Transparency",
+                Desc = "Toggle frosted transparent window effect",
+                Default = Window.Transparent,
+                Callback = function(v)
+                    Window:SetTransparent(v)
+                end,
+            })
+
+            Tab:Dropdown({
+                Title = "Sidebar Position",
+                Options = { "Left", "Right" },
+                Default = Window.SidebarSide,
+                Callback = function(side)
+                    Window:SetSidebarSide(side)
+                end,
+            })
+
+            Tab:Keybind({
+                Title = "Toggle UI Keybind",
+                Default = Window.ToggleKey,
+                ChangedCallback = function(newKey)
+                    Window.ToggleKey = newKey
+                end,
+            })
+
+            return PaletteCard
+        end
+
+        return Tab
+    end
+
+    return Window
+end
+
+OxygenUi.Window = OxygenUi.CreateWindow
+
+return OxygenUi
