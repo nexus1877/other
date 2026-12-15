@@ -59,6 +59,151 @@ function OxygenUi:GetIcon(index)
     return firstMatch or ""
 end
 
+
+OxygenUi.Glyphs = {
+    A = { "01110", "10001", "11111", "10001", "10001" },
+    B = { "11110", "10001", "11110", "10001", "11110" },
+    C = { "01111", "10000", "10000", "10000", "01111" },
+    D = { "11110", "10001", "10001", "10001", "11110" },
+    E = { "11111", "10000", "11110", "10000", "11111" },
+    F = { "11111", "10000", "11110", "10000", "10000" },
+    G = { "01111", "10000", "10111", "10001", "01111" },
+    H = { "10001", "10001", "11111", "10001", "10001" },
+    I = { "11111", "00100", "00100", "00100", "11111" },
+    J = { "00111", "00010", "00010", "10010", "01100" },
+    K = { "10001", "10010", "11100", "10010", "10001" },
+    L = { "10000", "10000", "10000", "10000", "11111" },
+    M = { "10001", "11011", "10101", "10001", "10001" },
+    N = { "10001", "11001", "10101", "10011", "10001" },
+    O = { "01110", "10001", "10001", "10001", "01110" },
+    P = { "11110", "10001", "11110", "10000", "10000" },
+    Q = { "01110", "10001", "10101", "10010", "01101" },
+    R = { "11110", "10001", "11110", "10010", "10001" },
+    S = { "01111", "10000", "01110", "00001", "11110" },
+    T = { "11111", "00100", "00100", "00100", "00100" },
+    U = { "10001", "10001", "10001", "10001", "01110" },
+    V = { "10001", "10001", "10001", "01010", "00100" },
+    W = { "10001", "10001", "10101", "11011", "10001" },
+    X = { "10001", "01010", "00100", "01010", "10001" },
+    Y = { "10001", "01010", "00100", "00100", "00100" },
+    Z = { "11111", "00010", "00100", "01000", "11111" },
+    ["0"] = { "01110", "10011", "10101", "11001", "01110" },
+    ["1"] = { "00100", "01100", "00100", "00100", "01110" },
+    ["2"] = { "01110", "10001", "00110", "01000", "11111" },
+    ["3"] = { "11110", "00001", "01110", "00001", "11110" },
+    ["4"] = { "10010", "10010", "11111", "00010", "00010" },
+    ["5"] = { "11111", "10000", "11110", "00001", "11110" },
+    ["6"] = { "01110", "10000", "11110", "10001", "01110" },
+    ["7"] = { "11111", "00001", "00010", "00100", "00100" },
+    ["8"] = { "01110", "10001", "01110", "10001", "01110" },
+    ["9"] = { "01110", "10001", "01111", "00001", "01110" },
+    ["-"] = { "00000", "00000", "11111", "00000", "00000" },
+    ["_"] = { "00000", "00000", "00000", "00000", "11111" },
+    ["!"] = { "00100", "00100", "00100", "00000", "00100" },
+    ["?"] = { "01110", "10001", "00110", "00000", "00100" },
+    ["."] = { "00000", "00000", "00000", "00000", "00100" },
+    [":"] = { "00000", "00100", "00000", "00100", "00000" },
+    ["/"] = { "00001", "00010", "00100", "01000", "10000" },
+}
+
+function OxygenUi:RenderImageText(parent, text, opts)
+    opts = opts or {}
+    local pixelSize = opts.PixelSize or 3
+    local letterGap = opts.LetterGap or 4
+    local color = opts.Color or Color3.fromRGB(0, 145, 255)
+    local secondaryColor = opts.SecondaryColor or Color3.fromRGB(255, 255, 255)
+    local customMap = opts.GlyphImages
+    local container = Instance.new("Frame")
+    container.BackgroundTransparency = 1
+    container.AutomaticSize = Enum.AutomaticSize.XY
+    container.Size = UDim2.fromOffset(0, pixelSize * 5)
+    container.Parent = parent
+
+    local layout = Instance.new("UIListLayout")
+    layout.FillDirection = Enum.FillDirection.Horizontal
+    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    layout.Padding = UDim.new(0, letterGap)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = container
+
+    local upper = string.upper(tostring(text or ""))
+    local pixels = {}
+
+    for i = 1, #upper do
+        local ch = upper:sub(i, i)
+        if ch == " " then
+            local spacer = Instance.new("Frame")
+            spacer.BackgroundTransparency = 1
+            spacer.Size = UDim2.fromOffset(pixelSize * 2, pixelSize * 5)
+            spacer.LayoutOrder = i
+            spacer.Parent = container
+        elseif customMap and customMap[ch] then
+            local img = Instance.new("ImageLabel")
+            img.BackgroundTransparency = 1
+            img.Size = UDim2.fromOffset(pixelSize * 5, pixelSize * 5)
+            img.Image = customMap[ch]
+            img.ImageColor3 = color
+            img.ScaleType = Enum.ScaleType.Fit
+            img.LayoutOrder = i
+            img.Parent = container
+            table.insert(pixels, { Inst = img, Prop = "ImageColor3" })
+        else
+            local mat = self.Glyphs[ch]
+            if mat then
+                local charBox = Instance.new("Frame")
+                charBox.BackgroundTransparency = 1
+                charBox.Size = UDim2.fromOffset(pixelSize * 5, pixelSize * 5)
+                charBox.LayoutOrder = i
+                charBox.Parent = container
+                for r = 1, 5 do
+                    local rowStr = mat[r]
+                    for c = 1, 5 do
+                        if rowStr:sub(c, c) == "1" then
+                            local dot = Instance.new("Frame")
+                            dot.BorderSizePixel = 0
+                            dot.Size = UDim2.fromOffset(pixelSize, pixelSize)
+                            dot.Position = UDim2.fromOffset((c - 1) * pixelSize, (r - 1) * pixelSize)
+                            dot.BackgroundColor3 = color
+                            dot.Parent = charBox
+                            local cr = Instance.new("UICorner")
+                            cr.CornerRadius = UDim.new(0, math.max(1, math.floor(pixelSize / 3)))
+                            cr.Parent = dot
+                            local gr = Instance.new("UIGradient")
+                            gr.Color = ColorSequence.new({
+                                ColorSequenceKeypoint.new(0, color),
+                                ColorSequenceKeypoint.new(1, secondaryColor),
+                            })
+                            gr.Rotation = 45
+                            gr.Parent = dot
+                            table.insert(pixels, { Inst = dot, Prop = "BackgroundColor3" })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return {
+        Container = container,
+        SetColor = function(_, newCol, newSec)
+            color = newCol
+            secondaryColor = newSec or Color3.fromRGB(255, 255, 255)
+            for _, p in ipairs(pixels) do
+                if p.Inst and p.Inst.Parent then
+                    p.Inst[p.Prop] = newCol
+                    local g = p.Inst:FindFirstChildOfClass("UIGradient")
+                    if g then
+                        g.Color = ColorSequence.new({
+                            ColorSequenceKeypoint.new(0, newCol),
+                            ColorSequenceKeypoint.new(1, secondaryColor),
+                        })
+                    end
+                end
+            end
+        end,
+    }
+end
+
 local function GetSafeParent()
     local ok, hui = pcall(function()
         if gethui then return gethui() end
@@ -358,7 +503,7 @@ end
 function OxygenUi:CreateWindow(Config)
     Config = Config or {}
     local TitleText       = Config.Title or Config.Name or "Oxygen Ui"
-    local VersionText     = Config.Version or "V3.1"
+    local VersionText     = Config.Version or "V5"
     local SubtitleText    = Config.Subtitle or Config.Author or "Oxygen Edition"
     local BadgeText       = Config.Badge or "O"
     local WindowIconRaw   = Config.Icon or Config.Logo or Config.ToggleIcon or ""
@@ -370,6 +515,20 @@ function OxygenUi:CreateWindow(Config)
     local WindowSize      = Config.Size or UDim2.fromOffset(465, 305)
     local SidebarWidth    = Config.SideBarWidth or 138
     local EnableSounds    = (Config.Sounds ~= false)
+    local AnimatedBorder  = (Config.AnimatedBorder ~= false)
+    local BorderMode      = Config.BorderMode or "Theme"
+    local ParticlesOn     = (Config.Particles ~= false)
+    local ParticleStyle   = Config.ParticleStyle or "Mixed"
+    local CustomPartColor = Config.ParticleColor
+    local MinimizeOrbOn   = (Config.MinimizeOrb ~= false)
+    local KeySysEnabled   = (Config.KeySystem == true)
+    local KeySysTitle     = Config.KeyTitle or (TitleText .. " Key System")
+    local KeySysSubtitle  = Config.KeySubtitle or "Enter your key to unlock"
+    local KeySysKeys      = Config.Keys or { "OXYGEN-FREE" }
+    local KeySysUrl       = Config.KeyUrl or "https://discord.gg/oxygenui"
+    local KeySysSave      = (Config.SaveKey ~= false)
+    local KeySysCallback  = Config.KeyCallback
+    local CustomGradInit  = Config.CustomGradient
 
     local ParentGui = GetSafeParent()
     local GuiName = "OxygenUi_" .. TitleText:gsub("%s+", "")
@@ -406,6 +565,15 @@ function OxygenUi:CreateWindow(Config)
         Minimized = false,
         CurrentSize = WindowSize,
         SidebarSide = "Left",
+        AnimatedBorder = AnimatedBorder,
+        BorderMode = BorderMode,
+        ParticlesEnabled = ParticlesOn,
+        ParticleStyle = ParticleStyle,
+        CustomParticleColor = CustomPartColor,
+        MinimizeOrbEnabled = MinimizeOrbOn,
+        CustomGradient = CustomGradInit,
+        Favorites = {},
+        GradientListeners = {},
         Folder = Config.Folder or "OxygenUi",
         ConfigFolder = Config.ConfigFolder or ((Config.Folder or "OxygenUi") .. "/Configs"),
         Flags = {},
@@ -632,11 +800,28 @@ function OxygenUi:CreateWindow(Config)
 
     local MainStroke = Create("UIStroke", {
         Parent = MainFrame,
-        Thickness = 1,
-        Transparency = 0.88,
-        Color = InitialTheme.Outline,
+        Thickness = AnimatedBorder and 1.6 or 1,
+        Transparency = AnimatedBorder and 0.22 or 0.88,
+        Color = Color3.fromRGB(255, 255, 255),
     })
-    Window:BindTheme(MainStroke, "Color", function(t) return t.Outline end)
+    local MainBorderGrad = Create("UIGradient", {
+        Parent = MainStroke,
+        Enabled = AnimatedBorder,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, InitialTheme.Primary),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1, InitialTheme.Primary),
+        }),
+    })
+
+    local ParticleLayer = Create("Frame", {
+        Name = "ParticleLayer",
+        Parent = MainFrame,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 1,
+    })
 
     Tween(MainFrame, 0.3, { GroupTransparency = 0 }, Enum.EasingStyle.Quint)
     Tween(MainScale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -678,12 +863,20 @@ function OxygenUi:CreateWindow(Config)
     })
     local LogoStroke = Create("UIStroke", {
         Parent = LogoBadge,
-        Thickness = 1,
-        Transparency = 0.85,
-        Color = InitialTheme.Outline,
+        Thickness = 1.4,
+        Transparency = 0.25,
+        Color = Color3.fromRGB(255, 255, 255),
+    })
+    local LogoBorderGrad = Create("UIGradient", {
+        Parent = LogoStroke,
+        Enabled = AnimatedBorder,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, InitialTheme.Primary),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1, InitialTheme.Primary),
+        }),
     })
     Window:BindTheme(LogoBadge, "BackgroundColor3", function(t) return t.ElementBackground end)
-    Window:BindTheme(LogoStroke, "Color", function(t) return t.Outline end)
 
     local LogoLetter = Create("TextLabel", {
         Parent = LogoBadge,
@@ -1033,17 +1226,145 @@ function OxygenUi:CreateWindow(Config)
     })
     local FloatStroke = Create("UIStroke", {
         Parent = FloatBtn,
-        Thickness = 1.5,
-        Transparency = 0.72,
-        Color = InitialTheme.Outline,
+        Thickness = 2,
+        Transparency = 0.18,
+        Color = Color3.fromRGB(255, 255, 255),
+    })
+    local FloatBorderGrad = Create("UIGradient", {
+        Parent = FloatStroke,
+        Enabled = AnimatedBorder,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, InitialTheme.Primary),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1, InitialTheme.Primary),
+        }),
     })
     Window:BindTheme(FloatBtn, "BackgroundColor3", function(t) return t.Background end)
     Window:BindTheme(FloatBtn, "TextColor3", function(t) return t.Primary end)
     if not IsCustomAsset and not Config.IconColor then
         Window:BindTheme(FloatIcon, "ImageColor3", function(t) return t.Primary end)
     end
-    Window:BindTheme(FloatStroke, "Color", function(t) return t.Outline end)
     MakeDraggable(FloatBtn, FloatBtn)
+
+    local MinimizeOrb = Create("TextButton", {
+        Name = "MinimizeOrb",
+        Parent = ScreenGui,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = InitialTheme.Background,
+        BackgroundTransparency = 0.1,
+        Text = "",
+        AutoButtonColor = false,
+        Visible = false,
+        ZIndex = 50,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    local OrbStroke = Create("UIStroke", {
+        Parent = MinimizeOrb,
+        Thickness = 2.4,
+        Transparency = 0.12,
+        Color = Color3.fromRGB(255, 255, 255),
+    })
+    local OrbBorderGrad = Create("UIGradient", {
+        Parent = OrbStroke,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, InitialTheme.Primary),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1, InitialTheme.Primary),
+        }),
+    })
+    local OrbSpinner = Create("ImageLabel", {
+        Parent = MinimizeOrb,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(36, 36),
+        BackgroundTransparency = 1,
+        Image = (WindowIconId ~= "") and WindowIconId or BuiltinIcons.glow,
+        ImageColor3 = (WindowIconId ~= "" and IsCustomAsset) and Color3.fromRGB(255, 255, 255) or InitialTheme.Primary,
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 51,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    Window:BindTheme(MinimizeOrb, "BackgroundColor3", function(t) return t.Background end)
+    if WindowIconId == "" or not IsCustomAsset then
+        Window:BindTheme(OrbSpinner, "ImageColor3", function(t) return t.Primary end)
+    end
+    MakeDraggable(MinimizeOrb, MinimizeOrb)
+
+    local TooltipBox = Create("Frame", {
+        Name = "OxygenTooltip",
+        Parent = ScreenGui,
+        Size = UDim2.fromOffset(0, 0),
+        AutomaticSize = Enum.AutomaticSize.XY,
+        BackgroundColor3 = InitialTheme.PanelBackground,
+        BackgroundTransparency = 0.06,
+        Visible = false,
+        ZIndex = 120,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+        Create("UIPadding", {
+            PaddingTop = UDim.new(0, 6),
+            PaddingBottom = UDim.new(0, 6),
+            PaddingLeft = UDim.new(0, 9),
+            PaddingRight = UDim.new(0, 9),
+        }),
+    })
+    local TooltipStroke = Create("UIStroke", {
+        Parent = TooltipBox,
+        Thickness = 1,
+        Transparency = 0.55,
+        Color = InitialTheme.Primary,
+    })
+    local TooltipText = Create("TextLabel", {
+        Parent = TooltipBox,
+        Size = UDim2.fromOffset(0, 0),
+        AutomaticSize = Enum.AutomaticSize.XY,
+        BackgroundTransparency = 1,
+        Text = "",
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextColor3 = InitialTheme.Text,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 121,
+    }, {
+        Create("UISizeConstraint", { MaxSize = Vector2.new(220, 140) }),
+    })
+    Window:BindTheme(TooltipBox, "BackgroundColor3", function(t) return t.PanelBackground end)
+    Window:BindTheme(TooltipStroke, "Color", function(t) return t.Primary end)
+    Window:BindTheme(TooltipText, "TextColor3", function(t) return t.Text end)
+
+    local activeTooltipToken = 0
+    function Window:_BindTooltip(target, text)
+        if type(text) ~= "string" or text == "" or not target then return end
+        local hovered = false
+        target.MouseEnter:Connect(function()
+            hovered = true
+            activeTooltipToken = activeTooltipToken + 1
+            local myToken = activeTooltipToken
+            task.delay(0.28, function()
+                if not hovered or activeTooltipToken ~= myToken or not ScreenGui.Parent then return end
+                local mLoc = UserInputService:GetMouseLocation()
+                local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+                local tx = math.clamp(mLoc.X + 14, 8, vp.X - 230)
+                local ty = math.clamp(mLoc.Y + 12, 8, vp.Y - 80)
+                TooltipText.Text = text
+                TooltipBox.Position = UDim2.fromOffset(tx, ty)
+                TooltipBox.Visible = true
+            end)
+        end)
+        target.MouseLeave:Connect(function()
+            hovered = false
+            TooltipBox.Visible = false
+        end)
+        target.Destroying:Connect(function()
+            hovered = false
+            TooltipBox.Visible = false
+        end)
+    end
 
     function Window:SetIcon(newIcon)
         local resolved = (type(newIcon) == "string" and newIcon ~= "") and OxygenUi:GetIcon(newIcon) or ""
@@ -1054,6 +1375,63 @@ function OxygenUi:CreateWindow(Config)
         FloatIcon.Image = resolved
         FloatIcon.Visible = hasImg
         FloatBtn.Text = hasImg and "" or BadgeText
+        OrbSpinner.Image = hasImg and resolved or BuiltinIcons.glow
+    end
+
+    function Window:SetAnimatedBorder(state, mode)
+        self.AnimatedBorder = (state == true)
+        if mode then self.BorderMode = mode end
+        MainStroke.Thickness = self.AnimatedBorder and 1.6 or 1
+        MainStroke.Transparency = self.AnimatedBorder and 0.22 or 0.88
+        MainBorderGrad.Enabled = self.AnimatedBorder
+        LogoBorderGrad.Enabled = self.AnimatedBorder
+        FloatBorderGrad.Enabled = self.AnimatedBorder
+        if not self.AnimatedBorder then
+            MainStroke.Color = self.Theme.Outline
+            LogoStroke.Color = self.Theme.Outline
+            FloatStroke.Color = self.Theme.Outline
+        else
+            MainStroke.Color = Color3.fromRGB(255, 255, 255)
+            LogoStroke.Color = Color3.fromRGB(255, 255, 255)
+            FloatStroke.Color = Color3.fromRGB(255, 255, 255)
+        end
+    end
+
+    function Window:SetParticlesEnabled(state)
+        self.ParticlesEnabled = (state == true)
+        ParticleLayer.Visible = self.ParticlesEnabled
+    end
+
+    function Window:SetParticleStyle(styleName)
+        self.ParticleStyle = styleName or "Mixed"
+    end
+
+    function Window:SetParticleColor(col)
+        self.CustomParticleColor = col
+    end
+
+    function Window:SetMinimizeOrb(state)
+        self.MinimizeOrbEnabled = (state == true)
+    end
+
+    function Window:SetCustomGradient(c1, c2)
+        if typeof(c1) ~= "Color3" or typeof(c2) ~= "Color3" then return end
+        self.CustomGradient = { Color1 = c1, Color2 = c2 }
+        self:SetAnimatedBorder(true, "Custom")
+        for i = #self.GradientListeners, 1, -1 do
+            local fn = self.GradientListeners[i]
+            local ok = pcall(fn, c1, c2)
+            if not ok then table.remove(self.GradientListeners, i) end
+        end
+    end
+
+    function Window:ClearCustomGradient()
+        self.CustomGradient = nil
+        self:SetAnimatedBorder(self.AnimatedBorder, "Theme")
+        for i = #self.GradientListeners, 1, -1 do
+            local fn = self.GradientListeners[i]
+            pcall(fn, self.Theme.Primary, self.Theme.Text)
+        end
     end
 
     function Window:SetVisible(state)
@@ -1196,16 +1574,52 @@ function OxygenUi:CreateWindow(Config)
         })
     end)
 
+    local function SetMinimizedState(state)
+        Window.Minimized = state
+        if Window.Minimized then
+            MinIcon.Image = BuiltinIcons.resize
+            if Window.MinimizeOrbEnabled then
+                Tween(MainFrame, 0.2, { GroupTransparency = 1 })
+                Tween(MainScale, 0.2, { Scale = 0.86 })
+                task.delay(0.2, function()
+                    if Window.Minimized then
+                        MainFrame.Visible = false
+                    end
+                end)
+                MinimizeOrb.Size = UDim2.fromOffset(0, 0)
+                MinimizeOrb.Visible = true
+                Tween(MinimizeOrb, 0.28, { Size = UDim2.fromOffset(66, 66) }, Enum.EasingStyle.Back)
+            else
+                Tween(MainFrame, 0.22, { Size = UDim2.fromOffset(Window.CurrentSize.X.Offset, 46) })
+            end
+        else
+            MinIcon.Image = BuiltinIcons.minimize
+            if MinimizeOrb.Visible then
+                Tween(MinimizeOrb, 0.18, { Size = UDim2.fromOffset(0, 0) })
+                task.delay(0.18, function()
+                    if not Window.Minimized then
+                        MinimizeOrb.Visible = false
+                    end
+                end)
+                MainFrame.Visible = true
+                MainFrame.GroupTransparency = 1
+                MainScale.Scale = 0.88
+                Tween(MainFrame, 0.24, { GroupTransparency = 0 })
+                Tween(MainScale, 0.26, { Scale = 1 }, Enum.EasingStyle.Back)
+            else
+                Tween(MainFrame, 0.24, { Size = Window.CurrentSize })
+            end
+        end
+    end
+
     MinBtn.MouseButton1Click:Connect(function()
         PlayClick()
-        Window.Minimized = not Window.Minimized
-        if Window.Minimized then
-            Tween(MainFrame, 0.22, { Size = UDim2.fromOffset(Window.CurrentSize.X.Offset, 46) })
-            MinIcon.Image = BuiltinIcons.resize
-        else
-            Tween(MainFrame, 0.24, { Size = Window.CurrentSize })
-            MinIcon.Image = BuiltinIcons.minimize
-        end
+        SetMinimizedState(not Window.Minimized)
+    end)
+
+    MinimizeOrb.MouseButton1Click:Connect(function()
+        PlayClick()
+        SetMinimizedState(false)
     end)
 
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -1214,14 +1628,185 @@ function OxygenUi:CreateWindow(Config)
         end
     end)
 
+    local activeParticles = {}
+    local lastSpawn = 0
+
+    local function SpawnFlameParticle()
+        if not Window.ParticlesEnabled or not MainFrame.Visible or Window.Minimized then return end
+        if #activeParticles >= 22 then return end
+
+        local pColor = Window.CustomParticleColor or Window.Theme.Primary
+        local pStyle = Window.ParticleStyle
+        if pStyle == "Mixed" then
+            local pool = { "Dots", "Sparks", "Flame" }
+            pStyle = pool[math.random(1, #pool)]
+        end
+
+        local startX = math.random(5, 95) / 100
+        local pSize = math.random(5, 10)
+        local pInst
+
+        if pStyle == "Flame" then
+            pInst = Create("ImageLabel", {
+                Parent = ParticleLayer,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(startX, 0, 1.05, 0),
+                Size = UDim2.fromOffset(pSize + 8, pSize + 8),
+                BackgroundTransparency = 1,
+                Image = BuiltinIcons.glow,
+                ImageColor3 = pColor,
+                ImageTransparency = 0.25,
+                ZIndex = 1,
+            })
+        else
+            pInst = Create("Frame", {
+                Parent = ParticleLayer,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(startX, 0, 1.05, 0),
+                Size = UDim2.fromOffset(pSize, pSize),
+                BackgroundColor3 = pColor,
+                BackgroundTransparency = 0.2,
+                Rotation = (pStyle == "Sparks") and 45 or 0,
+                BorderSizePixel = 0,
+                ZIndex = 1,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new((pStyle == "Dots") and 1 or 0, (pStyle == "Dots") and 0 or 2) }),
+            })
+        end
+
+        local sub1 = Create("Frame", {
+            Parent = pInst,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.25, 0, 1.25, 0),
+            Size = UDim2.fromOffset(math.max(2, math.floor(pSize * 0.45)), math.max(2, math.floor(pSize * 0.45))),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.35,
+            BorderSizePixel = 0,
+            ZIndex = 1,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+
+        local sub2 = Create("Frame", {
+            Parent = pInst,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.75, 0, 1.45, 0),
+            Size = UDim2.fromOffset(math.max(2, math.floor(pSize * 0.32)), math.max(2, math.floor(pSize * 0.32))),
+            BackgroundColor3 = pColor,
+            BackgroundTransparency = 0.4,
+            BorderSizePixel = 0,
+            ZIndex = 1,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+
+        table.insert(activeParticles, {
+            Inst = pInst,
+            IsImg = (pStyle == "Flame"),
+            Sub1 = sub1,
+            Sub2 = sub2,
+            StartX = startX,
+            Y = 1.05,
+            Speed = math.random(14, 28) / 100,
+            Phase = math.random(0, 628) / 100,
+            Amp = math.random(8, 22) / 1000,
+        })
+    end
+
     local HeartbeatConn = RunService.Heartbeat:Connect(function()
         if not MainFrame or not MainFrame.Parent then return end
         local elapsed = math.floor(tick() - StartTick)
         TimerLabel.Text = string.format("%02d:%02d:%02d", math.floor(elapsed / 3600), math.floor((elapsed % 3600) / 60), elapsed % 60)
     end)
 
+    local RenderConn = RunService.RenderStepped:Connect(function(dt)
+        if not ScreenGui or not ScreenGui.Parent then return end
+        local now = tick()
+
+        if Window.AnimatedBorder then
+            local rot = (now * 85) % 360
+            MainBorderGrad.Rotation = rot
+            LogoBorderGrad.Rotation = rot
+            FloatBorderGrad.Rotation = rot
+            if Window.BorderMode == "Rainbow" then
+                local c1 = Color3.fromHSV((now * 0.18) % 1, 0.85, 1)
+                local c2 = Color3.fromHSV(((now * 0.18) + 0.33) % 1, 0.85, 1)
+                local c3 = Color3.fromHSV(((now * 0.18) + 0.66) % 1, 0.85, 1)
+                local seq = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, c1),
+                    ColorSequenceKeypoint.new(0.5, c2),
+                    ColorSequenceKeypoint.new(1, c3),
+                })
+                MainBorderGrad.Color = seq
+                LogoBorderGrad.Color = seq
+                FloatBorderGrad.Color = seq
+            elseif Window.BorderMode == "Custom" and Window.CustomGradient then
+                local c1 = Window.CustomGradient.Color1 or Window.Theme.Primary
+                local c2 = Window.CustomGradient.Color2 or Color3.fromRGB(255, 255, 255)
+                local seq = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, c1),
+                    ColorSequenceKeypoint.new(0.5, c2),
+                    ColorSequenceKeypoint.new(1, c1),
+                })
+                MainBorderGrad.Color = seq
+                LogoBorderGrad.Color = seq
+                FloatBorderGrad.Color = seq
+                OrbBorderGrad.Color = seq
+            else
+                local p = Window.Theme.Primary
+                local seq = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, p),
+                    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+                    ColorSequenceKeypoint.new(1, p),
+                })
+                MainBorderGrad.Color = seq
+                LogoBorderGrad.Color = seq
+                FloatBorderGrad.Color = seq
+                OrbBorderGrad.Color = seq
+            end
+        end
+
+        if MinimizeOrb.Visible then
+            OrbSpinner.Rotation = (OrbSpinner.Rotation + dt * 150) % 360
+            OrbBorderGrad.Rotation = (now * 120) % 360
+        end
+
+        if now - lastSpawn >= 0.22 then
+            lastSpawn = now
+            SpawnFlameParticle()
+        end
+
+        for i = #activeParticles, 1, -1 do
+            local p = activeParticles[i]
+            if not p.Inst or not p.Inst.Parent then
+                table.remove(activeParticles, i)
+            else
+                p.Y = p.Y - (p.Speed * dt)
+                if p.Y < -0.1 then
+                    p.Inst:Destroy()
+                    table.remove(activeParticles, i)
+                else
+                    local x = p.StartX + math.sin((now * 2.5) + p.Phase) * p.Amp
+                    p.Inst.Position = UDim2.new(x, 0, p.Y, 0)
+                    local alpha = math.clamp(1 - ((1.05 - p.Y) / 1.15), 0, 1)
+                    local transp = 1 - (alpha * 0.78)
+                    if p.IsImg then
+                        p.Inst.ImageTransparency = transp
+                    else
+                        p.Inst.BackgroundTransparency = transp
+                    end
+                    p.Sub1.BackgroundTransparency = math.clamp(transp + 0.15, 0, 1)
+                    p.Sub2.BackgroundTransparency = math.clamp(transp + 0.22, 0, 1)
+                    p.Sub1.Position = UDim2.new(0.25 + math.sin(now * 6 + p.Phase) * 0.2, 0, 1.25, 0)
+                    p.Sub2.Position = UDim2.new(0.75 + math.cos(now * 5 + p.Phase) * 0.2, 0, 1.45, 0)
+                end
+            end
+        end
+    end)
+
     ScreenGui.Destroying:Connect(function()
         if HeartbeatConn then HeartbeatConn:Disconnect() end
+        if RenderConn then RenderConn:Disconnect() end
     end)
 
     local NotifyHolder = Create("Frame", {
@@ -1242,9 +1827,10 @@ function OxygenUi:CreateWindow(Config)
 
     function Window:Notify(Opts)
         Opts = Opts or {}
-        local nTitle = Opts.Title or "Oxygen Ui"
-        local nDesc  = Opts.Desc or Opts.Content or ""
-        local nDur   = Opts.Duration or 3.5
+        local nTitle   = Opts.Title or "Oxygen Ui"
+        local nDesc    = Opts.Desc or Opts.Content or ""
+        local nButtons = Opts.Buttons or Opts.Actions
+        local nDur     = Opts.Duration or (nButtons and 8 or 3.5)
 
         local Card = Create("Frame", {
             Parent = NotifyHolder,
@@ -1270,18 +1856,21 @@ function OxygenUi:CreateWindow(Config)
             Color = Window.Theme.Outline,
         })
 
-        local AccentBar = Create("Frame", {
+        local ContentStack = Create("Frame", {
             Parent = Card,
-            Position = UDim2.new(0, -10, 0, 0),
-            Size = UDim2.new(0, 3, 1, 0),
-            BackgroundColor3 = Window.Theme.Primary,
-            BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
         }, {
-            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            Create("UIListLayout", {
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 4),
+            }),
         })
 
         Create("TextLabel", {
-            Parent = Card,
+            Parent = ContentStack,
+            LayoutOrder = 1,
             Size = UDim2.new(1, 0, 0, 16),
             BackgroundTransparency = 1,
             Text = nTitle,
@@ -1293,8 +1882,8 @@ function OxygenUi:CreateWindow(Config)
 
         if nDesc ~= "" then
             Create("TextLabel", {
-                Parent = Card,
-                Position = UDim2.new(0, 0, 0, 18),
+                Parent = ContentStack,
+                LayoutOrder = 2,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
@@ -1307,18 +1896,57 @@ function OxygenUi:CreateWindow(Config)
             })
         end
 
+        local dismissed = false
+        local function DismissToast()
+            if dismissed or not Card or not Card.Parent then return end
+            dismissed = true
+            Tween(Card, 0.2, { BackgroundTransparency = 1 })
+            Tween(CardStroke, 0.2, { Transparency = 1 })
+            task.delay(0.22, function()
+                if Card then Card:Destroy() end
+            end)
+        end
+
+        if type(nButtons) == "table" and #nButtons > 0 then
+            local BtnRow = Create("Frame", {
+                Parent = ContentStack,
+                LayoutOrder = 3,
+                Size = UDim2.new(1, 0, 0, 26),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+            for _, bCfg in ipairs(nButtons) do
+                local btn = Create("TextButton", {
+                    Parent = BtnRow,
+                    Size = UDim2.fromOffset(0, 24),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = bCfg.Primary and Window.Theme.Primary or Window.Theme.ElementBackground,
+                    Text = bCfg.Name or bCfg.Title or "OK",
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10.5,
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    AutoButtonColor = false,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                    Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+                })
+                btn.MouseButton1Click:Connect(function()
+                    PlayClick()
+                    if bCfg.Callback then task.spawn(bCfg.Callback) end
+                    DismissToast()
+                end)
+            end
+        end
+
         Card.Position = UDim2.new(1, 30, 0, 0)
         Tween(Card, 0.24, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Back)
 
-        task.delay(nDur, function()
-            if Card and Card.Parent then
-                Tween(Card, 0.2, { BackgroundTransparency = 1 })
-                Tween(CardStroke, 0.2, { Transparency = 1 })
-                task.delay(0.22, function()
-                    if Card then Card:Destroy() end
-                end)
-            end
-        end)
+        task.delay(nDur, DismissToast)
     end
 
     function Window:Section(Cfg)
@@ -1458,6 +2086,24 @@ function OxygenUi:CreateWindow(Config)
             Window:BindTheme(HeaderDesc, "TextColor3", function(t) return t.Placeholder end)
         end
 
+        local FavActionBtn = Create("TextButton", {
+            Parent = PageHeader,
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -2, 0, 1),
+            Size = UDim2.fromOffset(104, 20),
+            BackgroundColor3 = InitialTheme.Primary,
+            Text = "Add to Favorite",
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            AutoButtonColor = false,
+            Visible = false,
+            ZIndex = 15,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+        })
+        Window:BindTheme(FavActionBtn, "BackgroundColor3", function(t) return t.Primary end)
+
         local HeaderLine = Create("Frame", {
             Parent = PageHeader,
             AnchorPoint = Vector2.new(0, 1),
@@ -1564,10 +2210,78 @@ function OxygenUi:CreateWindow(Config)
         Tab._PageWrapper = PageWrapper
         Tab.Container = PageScroll
         Tab._Elements = {}
+        Tab._ActiveElements = Tab._Elements
+        Tab._ActiveSub = nil
+        Tab._SubTabs = {}
+
+        local SelectedRec = nil
+
+        local function ClearSelectedHighlight()
+            if SelectedRec and SelectedRec.Stroke and SelectedRec.Stroke.Parent then
+                SelectedRec.Stroke.Thickness = 1
+                SelectedRec.Stroke.Transparency = 0.9
+                SelectedRec.Stroke.Color = Window.Theme.Outline
+            end
+            SelectedRec = nil
+            FavActionBtn.Visible = false
+        end
+
+        local function IsFavorited(rec)
+            for _, f in ipairs(Window.Favorites) do
+                if f.Rec == rec then return true end
+            end
+            return false
+        end
+
+        local function SelectForFavorite(rec)
+            if SelectedRec == rec then return end
+            ClearSelectedHighlight()
+            SelectedRec = rec
+            if rec.Stroke and rec.Stroke.Parent then
+                rec.Stroke.Thickness = 1.8
+                rec.Stroke.Transparency = 0.1
+                rec.Stroke.Color = Window.Theme.Primary
+            end
+            FavActionBtn.Text = IsFavorited(rec) and "Remove Favorite" or "Add to Favorite"
+            FavActionBtn.Visible = true
+        end
+
+        FavActionBtn.MouseButton1Click:Connect(function()
+            PlayClick()
+            if not SelectedRec then return end
+            local targetRec = SelectedRec
+            local foundIdx = nil
+            for i, f in ipairs(Window.Favorites) do
+                if f.Rec == targetRec then
+                    foundIdx = i
+                    break
+                end
+            end
+            if foundIdx then
+                table.remove(Window.Favorites, foundIdx)
+                Window:Notify({ Title = "Favorites", Desc = "Removed " .. targetRec.Title, Duration = 2 })
+            else
+                table.insert(Window.Favorites, {
+                    Rec = targetRec,
+                    Title = targetRec.Title,
+                    OpenFn = function()
+                        Tab:Select()
+                        if targetRec.SubObj and targetRec.SubObj.Open then
+                            targetRec.SubObj:Open()
+                        elseif Tab._ActiveSub then
+                            Tab:CloseSubTab()
+                        end
+                    end,
+                })
+                Window:Notify({ Title = "Favorites", Desc = "Added " .. targetRec.Title .. " to Favorites", Duration = 2 })
+            end
+            ClearSelectedHighlight()
+        end)
 
         local function ApplyElementFilter()
             local q = string.lower(ElemSearchBox.Text or "")
-            for _, rec in ipairs(Tab._Elements) do
+            local list = Tab._ActiveElements or Tab._Elements
+            for _, rec in ipairs(list) do
                 if rec.Root and rec.Root.Parent then
                     rec.Root.Visible = rec.UserVisible and (q == "" or rec.SearchText:find(q, 1, true) ~= nil)
                 end
@@ -1576,22 +2290,61 @@ function OxygenUi:CreateWindow(Config)
 
         ElemSearchBox:GetPropertyChangedSignal("Text"):Connect(ApplyElementFilter)
 
-        function Tab:_RegisterElement(rootFrame, searchText, obj)
+        local function AttachLongPress(targetInst, rec)
+            if not targetInst then return end
+            local holding = false
+            local holdToken = 0
+            local function startHold(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    holding = true
+                    holdToken = holdToken + 1
+                    local myTok = holdToken
+                    task.delay(0.45, function()
+                        if holding and holdToken == myTok and rec.Root and rec.Root.Parent then
+                            SelectForFavorite(rec)
+                        end
+                    end)
+                end
+            end
+            local function stopHold(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    holding = false
+                end
+            end
+            targetInst.InputBegan:Connect(startHold)
+            targetInst.InputEnded:Connect(stopHold)
+            for _, ch in ipairs(targetInst:GetDescendants()) do
+                if ch:IsA("TextButton") or ch:IsA("ImageButton") then
+                    ch.InputBegan:Connect(startHold)
+                    ch.InputEnded:Connect(stopHold)
+                end
+            end
+        end
+
+        local function RegisterInList(targetList, rootFrame, searchText, obj, tipText, subObj)
+            local titleStr = tostring(searchText or "Item"):match("^([^%s]+%s?[^%s]*)") or "Item"
             local rec = {
                 Root = rootFrame,
+                Title = titleStr,
                 SearchText = string.lower(tostring(searchText or "")),
                 UserVisible = true,
+                Stroke = rootFrame:FindFirstChildOfClass("UIStroke"),
+                SubObj = subObj,
             }
-            table.insert(self._Elements, rec)
+            table.insert(targetList, rec)
+            if type(tipText) == "string" and tipText ~= "" then
+                Window:_BindTooltip(rootFrame, tipText)
+            end
+            AttachLongPress(rootFrame, rec)
             obj = obj or {}
             function obj:Visible(state)
                 rec.UserVisible = (state == true)
                 ApplyElementFilter()
             end
             function obj:Destroy()
-                for i, r in ipairs(Tab._Elements) do
+                for i, r in ipairs(targetList) do
                     if r == rec then
-                        table.remove(Tab._Elements, i)
+                        table.remove(targetList, i)
                         break
                     end
                 end
@@ -1667,9 +2420,21 @@ function OxygenUi:CreateWindow(Config)
             Tab:Select()
         end
 
-        local function MakeCard(height)
-            local card = Create("Frame", {
-                Parent = PageScroll,
+        function Tab:CloseSubTab()
+            ClearSelectedHighlight()
+            for _, s in ipairs(self._SubTabs) do
+                if s._Scroll then s._Scroll.Visible = false end
+            end
+            PageScroll.Visible = true
+            self._ActiveSub = nil
+            self._ActiveElements = self._Elements
+            ApplyElementFilter()
+        end
+
+        local function AttachContainerMethods(HostObj, targetScroll, targetElements, subCtx)
+            local function MakeCard(height)
+                local card = Create("Frame", {
+                    Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, height or 42),
                 BackgroundColor3 = Window.Theme.ElementBackground,
                 BackgroundTransparency = 0.42,
@@ -1690,10 +2455,10 @@ function OxygenUi:CreateWindow(Config)
             return card, stroke
         end
 
-        function Tab:Section(ECfg)
+        function HostObj:Section(ECfg)
             ECfg = ECfg or {}
             local sec = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 20),
                 BackgroundTransparency = 1,
             })
@@ -1709,28 +2474,28 @@ function OxygenUi:CreateWindow(Config)
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
             Window:BindTheme(txt, "TextColor3", function(t) return t.Text end)
-            return Tab:_RegisterElement(sec, ECfg.Title or "Section", {
+            return RegisterInList(targetElements, sec, ECfg.Title or "Section", {
                 SetTitle = function(_, s) txt.Text = s end,
                 Instance = sec,
-            })
+            }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Divider()
+        function HostObj:Divider()
             local div = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 1),
                 BackgroundColor3 = Window.Theme.Outline,
                 BackgroundTransparency = 0.9,
                 BorderSizePixel = 0,
             })
             Window:BindTheme(div, "BackgroundColor3", function(t) return t.Outline end)
-            return Tab:_RegisterElement(div, "", { Instance = div })
+            return RegisterInList(targetElements, div, "", { Instance = div }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Paragraph(ECfg)
+        function HostObj:Paragraph(ECfg)
             ECfg = ECfg or {}
             local Card = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundColor3 = Window.Theme.ElementBackground,
@@ -1777,13 +2542,13 @@ function OxygenUi:CreateWindow(Config)
                 })
                 Window:BindTheme(dLbl, "TextColor3", function(t) return t.Placeholder end)
             end
-            return Tab:_RegisterElement(Card, (ECfg.Title or "Info") .. " " .. (ECfg.Desc or ""), {
+            return RegisterInList(targetElements, Card, (ECfg.Title or "Info") .. " " .. (ECfg.Desc or ""), {
                 SetTitle = function(_, s) tLbl.Text = s end,
                 SetDesc = function(_, s) if dLbl then dLbl.Text = s end end,
-            })
+            }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Button(ECfg)
+        function HostObj:Button(ECfg)
             ECfg = ECfg or {}
             local hasDesc = (ECfg.Desc and ECfg.Desc ~= "")
             local Card, Stroke = MakeCard(hasDesc and 48 or 36)
@@ -1864,10 +2629,10 @@ function OxygenUi:CreateWindow(Config)
                 Unlock = function() setLocked(false) end,
                 SetLocked = function(_, v) setLocked(v) end,
             }
-            return Tab:_RegisterElement(Card, (ECfg.Title or "Button") .. " " .. (ECfg.Desc or ""), obj)
+            return RegisterInList(targetElements, Card, (ECfg.Title or "Button") .. " " .. (ECfg.Desc or ""), obj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Toggle(ECfg)
+        function HostObj:Toggle(ECfg)
             ECfg = ECfg or {}
             local state = (ECfg.Default == true)
             local hasDesc = (ECfg.Desc and ECfg.Desc ~= "")
@@ -1967,10 +2732,10 @@ function OxygenUi:CreateWindow(Config)
             end)
 
             Window:_RegisterFlag(ECfg.Flag, "Toggle", function() return state end, function(v) ToggleObj:Set(v) end)
-            return Tab:_RegisterElement(Card, (ECfg.Title or "Toggle") .. " " .. (ECfg.Desc or ""), ToggleObj)
+            return RegisterInList(targetElements, Card, (ECfg.Title or "Toggle") .. " " .. (ECfg.Desc or ""), ToggleObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Checkbox(ECfg)
+        function HostObj:Checkbox(ECfg)
             ECfg = ECfg or {}
             local state = (ECfg.Default == true)
             local Card, Stroke = MakeCard(36)
@@ -2043,10 +2808,10 @@ function OxygenUi:CreateWindow(Config)
                 Obj:Set(not state)
             end)
             Window:_RegisterFlag(ECfg.Flag, "Checkbox", function() return state end, function(v) Obj:Set(v) end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Checkbox", Obj)
+            return RegisterInList(targetElements, Card, ECfg.Title or "Checkbox", Obj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Slider(ECfg)
+        function HostObj:Slider(ECfg)
             ECfg = ECfg or {}
             local minV = ECfg.Min or 0
             local maxV = ECfg.Max or 100
@@ -2172,10 +2937,10 @@ function OxygenUi:CreateWindow(Config)
             end)
 
             Window:_RegisterFlag(ECfg.Flag, "Slider", function() return value end, function(v) SliderObj:Set(v) end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Slider", SliderObj)
+            return RegisterInList(targetElements, Card, ECfg.Title or "Slider", SliderObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Dropdown(ECfg)
+        function HostObj:Dropdown(ECfg)
             ECfg = ECfg or {}
             local options = ECfg.Options or ECfg.List or {}
             local isMulti = (ECfg.Multi == true)
@@ -2186,7 +2951,7 @@ function OxygenUi:CreateWindow(Config)
             local open = false
 
             local Wrapper = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 40),
                 BackgroundColor3 = Window.Theme.ElementBackground,
                 BackgroundTransparency = 0.42,
@@ -2385,10 +3150,10 @@ function OxygenUi:CreateWindow(Config)
                 SetLocked = function(_, v) setLocked(v) end,
             }
             Window:_RegisterFlag(ECfg.Flag, "Dropdown", function() return selected end, function(v) DropObj:Set(v) end)
-            return Tab:_RegisterElement(Wrapper, ECfg.Title or "Dropdown", DropObj)
+            return RegisterInList(targetElements, Wrapper, ECfg.Title or "Dropdown", DropObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Input(ECfg)
+        function HostObj:Input(ECfg)
             ECfg = ECfg or {}
             local Card = MakeCard(42)
 
@@ -2451,10 +3216,10 @@ function OxygenUi:CreateWindow(Config)
                 Instance = Box,
             }
             Window:_RegisterFlag(ECfg.Flag, "Input", function() return Box.Text end, function(v) InputObj:Set(v) end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Input", InputObj)
+            return RegisterInList(targetElements, Card, ECfg.Title or "Input", InputObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Keybind(ECfg)
+        function HostObj:Keybind(ECfg)
             ECfg = ECfg or {}
             local currentKey = ECfg.Default or Enum.KeyCode.RightControl
             local listening = false
@@ -2531,16 +3296,16 @@ function OxygenUi:CreateWindow(Config)
                 Instance = BindBtn,
             }
             Window:_RegisterFlag(ECfg.Flag, "Keybind", function() return currentKey end, function(v) KeyObj:Set(v) end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Keybind", KeyObj)
+            return RegisterInList(targetElements, Card, ECfg.Title or "Keybind", KeyObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:ColorPicker(ECfg)
+        function HostObj:ColorPicker(ECfg)
             ECfg = ECfg or {}
             local currentColor = ECfg.Default or Window.Theme.Primary
             local open = false
 
             local Wrapper = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 40),
                 BackgroundColor3 = Window.Theme.ElementBackground,
                 BackgroundTransparency = 0.42,
@@ -2634,10 +3399,10 @@ function OxygenUi:CreateWindow(Config)
                 SetLocked = function(_, v) setLocked(v) end,
             }
             Window:_RegisterFlag(ECfg.Flag, "ColorPicker", function() return currentColor end, function(v) CpObj:Set(v) end)
-            return Tab:_RegisterElement(Wrapper, ECfg.Title or "Color Picker", CpObj)
+            return RegisterInList(targetElements, Wrapper, ECfg.Title or "Color Picker", CpObj, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:Progress(ECfg)
+        function HostObj:Progress(ECfg)
             ECfg = ECfg or {}
             local maxV = ECfg.Max or 100
             local val = math.clamp(ECfg.Value or 50, 0, maxV)
@@ -2692,20 +3457,20 @@ function OxygenUi:CreateWindow(Config)
             })
             Window:BindTheme(BarFill, "BackgroundColor3", function(t) return t.Primary end)
 
-            return Tab:_RegisterElement(Card, ECfg.Title or "Progress", {
+            return RegisterInList(targetElements, Card, ECfg.Title or "Progress", {
                 Set = function(_, newVal)
                     val = math.clamp(newVal, 0, maxV)
                     PctLbl.Text = tostring(val) .. suffix
-                    Tween(BarFill, 0.22, { Size = UDim2.new(val / math.max(maxV, 1), 0, 1, 0) })
+                    Tween(BarFill, 0.22, { Size = UDim2.new(val / math.max(maxV, 1), 0, 1, 0) }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
                 end,
             })
         end
 
-        function Tab:Code(ECfg)
+        function HostObj:Code(ECfg)
             ECfg = ECfg or {}
             local codeStr = ECfg.Code or ""
             local Card = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundColor3 = Window.Theme.PanelBackground,
@@ -2779,12 +3544,12 @@ function OxygenUi:CreateWindow(Config)
                     if CopyBtn and CopyBtn.Parent then CopyBtn.Text = "Copy" end
                 end)
             end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Code", { Instance = Card })
+            return RegisterInList(targetElements, Card, ECfg.Title or "Code", { Instance = Card }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:AddInfoPlayer()
+        function HostObj:AddInfoPlayer()
             local Card = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 126),
                 BackgroundColor3 = Window.Theme.ElementBackground,
                 BackgroundTransparency = 0.42,
@@ -2868,17 +3633,17 @@ function OxygenUi:CreateWindow(Config)
                 InfoText.Text = "Welcome\n" .. LocalPlayer.DisplayName .. "\n@" .. LocalPlayer.Name .. "\nID: " .. tostring(LocalPlayer.UserId) .. "\n" .. os.date("%d/%m/%Y") .. "\n" .. string.format("%02d:%02d:%02d", h, m, s) .. "\n" .. os.date("%H:%M:%S")
             end)
 
-            return Tab:_RegisterElement(Card, "Player Info Profile Welcome", { Instance = Card })
+            return RegisterInList(targetElements, Card, "Player Info Profile Welcome", { Instance = Card }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:AddDiscordInvite(ECfg)
+        function HostObj:AddDiscordInvite(ECfg)
             ECfg = ECfg or {}
             local dTitle  = ECfg.Title or "Discord Community"
             local dDesc   = ECfg.Desc or "Join our official server for updates"
             local dInvite = ECfg.Invite or "https://discord.gg/oxygenui"
 
             local Card = Create("Frame", {
-                Parent = PageScroll,
+                Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 70),
                 BackgroundColor3 = Window.Theme.ElementBackground,
                 BackgroundTransparency = 0.42,
@@ -2953,10 +3718,10 @@ function OxygenUi:CreateWindow(Config)
                 end)
             end)
 
-            return Tab:_RegisterElement(Card, dTitle .. " " .. dDesc, { Instance = Card })
+            return RegisterInList(targetElements, Card, dTitle .. " " .. dDesc, { Instance = Card }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:AddButtonFPS(ECfg)
+        function HostObj:AddButtonFPS(ECfg)
             ECfg = ECfg or {}
             local Card = MakeCard(40)
             local TitleLbl = Create("TextLabel", {
@@ -2999,10 +3764,10 @@ function OxygenUi:CreateWindow(Config)
                     last = tick()
                 end
             end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Live FPS", { Instance = Card })
+            return RegisterInList(targetElements, Card, ECfg.Title or "Live FPS", { Instance = Card }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:AddButtonTime(ECfg)
+        function HostObj:AddButtonTime(ECfg)
             ECfg = ECfg or {}
             local Card = MakeCard(40)
             local ClickBtn = Create("TextButton", {
@@ -3051,13 +3816,13 @@ function OxygenUi:CreateWindow(Config)
                 PlayClick()
                 if ECfg.Callback then task.spawn(ECfg.Callback) end
             end)
-            return Tab:_RegisterElement(Card, ECfg.Title or "Session Timer", {
+            return RegisterInList(targetElements, Card, ECfg.Title or "Session Timer", {
                 Reset = function() tStart = tick() end,
-            })
+            }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function Tab:AddSizeDropdown()
-            return Tab:Dropdown({
+        function HostObj:AddSizeDropdown()
+            return HostObj:Dropdown({
                 Title = "Window Size",
                 Options = { "Compact", "Small", "Medium", "Large" },
                 Default = "Small",
@@ -3075,8 +3840,8 @@ function OxygenUi:CreateWindow(Config)
             })
         end
 
-        function Tab:AddSideDropdown()
-            return Tab:Dropdown({
+        function HostObj:AddSideDropdown()
+            return HostObj:Dropdown({
                 Title = "Sidebar Position",
                 Options = { "Left", "Right" },
                 Default = Window.SidebarSide,
@@ -3086,7 +3851,7 @@ function OxygenUi:CreateWindow(Config)
             })
         end
 
-        function Tab:AddThemeSelector(ECfg)
+        function HostObj:AddThemeSelector(ECfg)
             ECfg = ECfg or {}
             local themeOptions = {}
             for _, tName in ipairs(OxygenUi.ThemeOrder) do
@@ -3097,7 +3862,7 @@ function OxygenUi:CreateWindow(Config)
                 })
             end
 
-            Tab:Dropdown({
+            HostObj:Dropdown({
                 Title = ECfg.Title or "Theme",
                 Options = themeOptions,
                 Default = Window.ThemeName,
@@ -3109,7 +3874,7 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            Tab:Toggle({
+            HostObj:Toggle({
                 Title = "Glass Transparency",
                 Desc = "Toggle frosted transparent window",
                 Default = Window.Transparent,
@@ -3118,10 +3883,10 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            Tab:AddSizeDropdown()
-            Tab:AddSideDropdown()
+            HostObj:AddSizeDropdown()
+            HostObj:AddSideDropdown()
 
-            Tab:Keybind({
+            HostObj:Keybind({
                 Title = "Toggle UI Keybind",
                 Default = Window.ToggleKey,
                 Flag = "Oxygen_ToggleKey",
@@ -3131,15 +3896,15 @@ function OxygenUi:CreateWindow(Config)
             })
         end
 
-        function Tab:AddConfigManager(ECfg)
+        function HostObj:AddConfigManager(ECfg)
             ECfg = ECfg or {}
             local selectedConfig = "default"
             local cfgInput
             local cfgDropdown
 
-            Tab:Section({ Title = ECfg.Title or "Config Manager" })
+            HostObj:Section({ Title = ECfg.Title or "Config Manager" })
 
-            cfgInput = Tab:Input({
+            cfgInput = HostObj:Input({
                 Title = "Config Name",
                 Default = "default",
                 Placeholder = "Enter config name...",
@@ -3150,7 +3915,7 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            cfgDropdown = Tab:Dropdown({
+            cfgDropdown = HostObj:Dropdown({
                 Title = "Saved Configs",
                 Options = Window:ListConfigs(),
                 Default = "None",
@@ -3162,7 +3927,7 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            Tab:Button({
+            HostObj:Button({
                 Title = "Save Config",
                 Desc = "Save current settings and flags to file",
                 Callback = function()
@@ -3177,7 +3942,7 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            Tab:Button({
+            HostObj:Button({
                 Title = "Load Config",
                 Desc = "Load selected configuration",
                 Callback = function()
@@ -3191,7 +3956,7 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
-            Tab:Button({
+            HostObj:Button({
                 Title = "Delete Config",
                 Desc = "Remove selected configuration file",
                 Callback = function()
@@ -3207,7 +3972,688 @@ function OxygenUi:CreateWindow(Config)
             })
         end
 
+        function HostObj:ImageText(ECfg)
+            ECfg = ECfg or {}
+            local bannerText = ECfg.Text or ECfg.Title or "OXYGEN UI"
+            local pxSize = ECfg.PixelSize or 3
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, (pxSize * 5) + 22),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.35,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 9) }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+            local st = Create("UIStroke", { Parent = Card, Thickness = 1, Transparency = 0.85, Color = Window.Theme.Outline })
+            Window:BindTheme(st, "Color", function(t) return t.Outline end)
+
+            local holder = Create("Frame", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.new(1, -20, 1, -12),
+                BackgroundTransparency = 1,
+            })
+            local rendered = OxygenUi:RenderImageText(holder, bannerText, {
+                PixelSize = pxSize,
+                LetterGap = ECfg.LetterGap or 4,
+                Color = ECfg.Color or Window.Theme.Primary,
+                SecondaryColor = ECfg.SecondaryColor or Window.Theme.Text,
+                GlyphImages = ECfg.GlyphImages,
+            })
+            rendered.Container.AnchorPoint = Vector2.new(0.5, 0.5)
+            rendered.Container.Position = UDim2.fromScale(0.5, 0.5)
+            if not ECfg.Color then
+                if Window.CustomGradient then
+                    rendered:SetColor(Window.CustomGradient.Color1, Window.CustomGradient.Color2)
+                end
+                Window:BindTheme(holder, "BackgroundTransparency", function(t)
+                    if Window.CustomGradient then
+                        rendered:SetColor(Window.CustomGradient.Color1, Window.CustomGradient.Color2)
+                    else
+                        rendered:SetColor(t.Primary, t.Text)
+                    end
+                    return 1
+                end)
+                table.insert(Window.GradientListeners, function(c1, c2)
+                    if holder and holder.Parent then
+                        rendered:SetColor(c1, c2)
+                    end
+                end)
+            end
+            return RegisterInList(targetElements, Card, bannerText, {
+                SetColor = function(_, c, s) rendered:SetColor(c, s) end,
+                Instance = Card,
+            }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
+        end
+
+        function HostObj:AddEffectsSettings(ECfg)
+            ECfg = ECfg or {}
+            HostObj:Section({ Title = ECfg.Title or "Visual Effects" })
+
+            HostObj:Toggle({
+                Title = "Animated Neon Border",
+                Desc = "Spinning gradient border on window and circles",
+                Default = Window.AnimatedBorder,
+                Flag = "Oxygen_AnimatedBorder",
+                Callback = function(v)
+                    Window:SetAnimatedBorder(v)
+                end,
+            })
+
+            HostObj:Dropdown({
+                Title = "Border Color Mode",
+                Options = { "Theme", "Rainbow", "Custom" },
+                Default = Window.BorderMode,
+                Flag = "Oxygen_BorderMode",
+                Callback = function(mode)
+                    Window:SetAnimatedBorder(Window.AnimatedBorder, mode)
+                end,
+            })
+
+            local gradC1 = (Window.CustomGradient and Window.CustomGradient.Color1) or Window.Theme.Primary
+            local gradC2 = (Window.CustomGradient and Window.CustomGradient.Color2) or Color3.fromRGB(255, 255, 255)
+
+            HostObj:ColorPicker({
+                Title = "Gradient Color 1",
+                Default = gradC1,
+                Flag = "Oxygen_GradColor1",
+                Callback = function(c)
+                    gradC1 = c
+                end,
+            })
+
+            HostObj:ColorPicker({
+                Title = "Gradient Color 2",
+                Default = gradC2,
+                Flag = "Oxygen_GradColor2",
+                Callback = function(c)
+                    gradC2 = c
+                end,
+            })
+
+            HostObj:Button({
+                Title = "Apply Custom Gradient",
+                Desc = "Apply your two selected colors to borders and banners",
+                Callback = function()
+                    Window:SetCustomGradient(gradC1, gradC2)
+                end,
+            })
+
+            HostObj:Toggle({
+                Title = "Flame Particles",
+                Desc = "Rising sparks and embers inside the window",
+                Default = Window.ParticlesEnabled,
+                Flag = "Oxygen_Particles",
+                Callback = function(v)
+                    Window:SetParticlesEnabled(v)
+                end,
+            })
+
+            HostObj:Dropdown({
+                Title = "Particle Style",
+                Options = { "Mixed", "Flame", "Dots", "Sparks" },
+                Default = Window.ParticleStyle,
+                Flag = "Oxygen_ParticleStyle",
+                Callback = function(s)
+                    Window:SetParticleStyle(s)
+                end,
+            })
+
+            HostObj:ColorPicker({
+                Title = "Custom Particle Color",
+                Default = Window.CustomParticleColor or Window.Theme.Primary,
+                Flag = "Oxygen_ParticleColor",
+                Callback = function(c)
+                    Window:SetParticleColor(c)
+                end,
+            })
+
+            HostObj:Button({
+                Title = "Sync Particle Color to Theme",
+                Desc = "Reset particle color back to primary theme color",
+                Callback = function()
+                    Window:SetParticleColor(nil)
+                end,
+            })
+
+            HostObj:Toggle({
+                Title = "Spinning Minimize Orb",
+                Desc = "Show rotating center orb when minimized",
+                Default = Window.MinimizeOrbEnabled,
+                Flag = "Oxygen_MinimizeOrb",
+                Callback = function(v)
+                    Window:SetMinimizeOrb(v)
+                end,
+            })
+        end
+
+        end
+
+        AttachContainerMethods(Tab, PageScroll, Tab._Elements, nil)
+
+        function Tab:SubTab(SCfg)
+            SCfg = SCfg or {}
+            local sTitle = SCfg.Title or SCfg.Name or "SubTab"
+            local sDesc  = SCfg.Desc or ""
+            local sIcon  = SCfg.Icon or "folder"
+
+            local SubScroll = Create("ScrollingFrame", {
+                Parent = PageWrapper,
+                Position = UDim2.new(0, 0, 0, headerH + 30),
+                Size = UDim2.new(1, 0, 1, -(headerH + 30)),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 2.5,
+                ScrollBarImageColor3 = Window.Theme.Primary,
+                CanvasSize = UDim2.new(0, 0, 0, 0),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                Visible = false,
+            }, {
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 3),
+                    PaddingBottom = UDim.new(0, 8),
+                    PaddingLeft = UDim.new(0, 2),
+                    PaddingRight = UDim.new(0, 6),
+                }),
+                Create("UIListLayout", {
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+            Window:BindTheme(SubScroll, "ScrollBarImageColor3", function(t) return t.Primary end)
+
+            local BackBar = Create("TextButton", {
+                Parent = SubScroll,
+                Size = UDim2.new(1, 0, 0, 32),
+                BackgroundColor3 = Window.Theme.PanelBackground,
+                BackgroundTransparency = 0.25,
+                Text = "<  Back to " .. TabTitle .. "  |  " .. sTitle,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Primary,
+                AutoButtonColor = false,
+                LayoutOrder = -999,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            local backStroke = Create("UIStroke", { Parent = BackBar, Thickness = 1, Transparency = 0.85, Color = Window.Theme.Primary })
+            Window:BindTheme(BackBar, "BackgroundColor3", function(t) return t.PanelBackground end)
+            Window:BindTheme(BackBar, "TextColor3", function(t) return t.Primary end)
+            Window:BindTheme(backStroke, "Color", function(t) return t.Primary end)
+
+            local Sub = {
+                Title = sTitle,
+                _Scroll = SubScroll,
+                _Elements = {},
+            }
+
+            function Sub:Open()
+                ClearSelectedHighlight()
+                PageScroll.Visible = false
+                for _, other in ipairs(Tab._SubTabs) do
+                    if other._Scroll then other._Scroll.Visible = false end
+                end
+                SubScroll.Visible = true
+                Tab._ActiveSub = Sub
+                Tab._ActiveElements = Sub._Elements
+                ApplyElementFilter()
+            end
+
+            function Sub:Close()
+                Tab:CloseSubTab()
+            end
+
+            BackBar.MouseButton1Click:Connect(function()
+                PlayClick()
+                Sub:Close()
+            end)
+
+            local OpenCard = Create("Frame", {
+                Parent = PageScroll,
+                Size = UDim2.new(1, 0, 0, sDesc ~= "" and 48 or 38),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.38,
+                ClipsDescendants = true,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            Window:BindTheme(OpenCard, "BackgroundColor3", function(t) return t.ElementBackground end)
+            local ocStroke = Create("UIStroke", { Parent = OpenCard, Thickness = 1, Transparency = 0.88, Color = Window.Theme.Outline })
+            Window:BindTheme(ocStroke, "Color", function(t) return t.Outline end)
+
+            local OpenBtn = Create("TextButton", {
+                Parent = OpenCard,
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                Text = "",
+            })
+            local sIco = MakeIconWidget(OpenCard, sIcon, 15, Window.Theme.Primary)
+            sIco.AnchorPoint = Vector2.new(0, 0.5)
+            sIco.Position = UDim2.new(0, 12, 0.5, 0)
+            Window:BindTheme(sIco, sIco:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3", function(t) return t.Primary end)
+
+            local sTitleLbl = Create("TextLabel", {
+                Parent = OpenCard,
+                Position = UDim2.new(0, 34, 0, sDesc ~= "" and 6 or 0),
+                Size = UDim2.new(1, -66, 0, sDesc ~= "" and 17 or 38),
+                BackgroundTransparency = 1,
+                Text = sTitle,
+                Font = Enum.Font.GothamBold,
+                TextSize = 12.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(sTitleLbl, "TextColor3", function(t) return t.Text end)
+
+            if sDesc ~= "" then
+                local sDescLbl = Create("TextLabel", {
+                    Parent = OpenCard,
+                    Position = UDim2.new(0, 34, 0, 24),
+                    Size = UDim2.new(1, -66, 0, 15),
+                    BackgroundTransparency = 1,
+                    Text = sDesc,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 10.5,
+                    TextColor3 = Window.Theme.Placeholder,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                Window:BindTheme(sDescLbl, "TextColor3", function(t) return t.Placeholder end)
+            end
+
+            local sChev = Create("ImageLabel", {
+                Parent = OpenCard,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -11, 0.5, 0),
+                Size = UDim2.fromOffset(13, 13),
+                BackgroundTransparency = 1,
+                Image = BuiltinIcons.chevronright,
+                ImageColor3 = Window.Theme.Primary,
+            })
+            Window:BindTheme(sChev, "ImageColor3", function(t) return t.Primary end)
+
+            OpenBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                Sub:Open()
+            end)
+
+            RegisterInList(Tab._Elements, OpenCard, sTitle .. " " .. sDesc, Sub, SCfg.Description or SCfg.Tooltip, nil)
+            AttachContainerMethods(Sub, SubScroll, Sub._Elements, Sub)
+            table.insert(Tab._SubTabs, Sub)
+            return Sub
+        end
+        Tab.AddSubTab = Tab.SubTab
+
         return Tab
+    end
+
+
+    local FavOverlay = Create("Frame", {
+        Name = "FavoritesOverlay",
+        Parent = MainFrame,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 0.45,
+        Visible = false,
+        ZIndex = 35,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+    })
+    local FavBox = Create("Frame", {
+        Parent = FavOverlay,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.new(0.86, 0, 0.82, 0),
+        BackgroundColor3 = InitialTheme.PanelBackground,
+        BackgroundTransparency = 0.04,
+        ZIndex = 36,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+    })
+    local favStroke = Create("UIStroke", { Parent = FavBox, Thickness = 1, Transparency = 0.78, Color = InitialTheme.Outline })
+    Window:BindTheme(FavBox, "BackgroundColor3", function(t) return t.PanelBackground end)
+    Window:BindTheme(favStroke, "Color", function(t) return t.Outline end)
+
+    local FavTitle = Create("TextLabel", {
+        Parent = FavBox,
+        Position = UDim2.new(0, 12, 0, 10),
+        Size = UDim2.new(1, -60, 0, 18),
+        BackgroundTransparency = 1,
+        Text = "Favorites",
+        Font = Enum.Font.GothamBold,
+        TextSize = 13.5,
+        TextColor3 = InitialTheme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 37,
+    })
+    Window:BindTheme(FavTitle, "TextColor3", function(t) return t.Text end)
+
+    local FavClose = Create("TextButton", {
+        Parent = FavBox,
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -10, 0, 8),
+        Size = UDim2.fromOffset(48, 22),
+        BackgroundColor3 = InitialTheme.ElementBackground,
+        Text = "Close",
+        Font = Enum.Font.GothamBold,
+        TextSize = 10.5,
+        TextColor3 = InitialTheme.Text,
+        AutoButtonColor = false,
+        ZIndex = 37,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+    })
+    FavClose.MouseButton1Click:Connect(function()
+        PlayClick()
+        FavOverlay.Visible = false
+    end)
+
+    local FavScroll = Create("ScrollingFrame", {
+        Parent = FavBox,
+        Position = UDim2.new(0, 10, 0, 36),
+        Size = UDim2.new(1, -20, 1, -46),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 2.5,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ZIndex = 37,
+    }, {
+        Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }),
+    })
+
+    function Window:_RefreshFavoritesDrawer()
+        for _, c in ipairs(FavScroll:GetChildren()) do
+            if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+        end
+        if #self.Favorites == 0 then
+            Create("TextLabel", {
+                Parent = FavScroll,
+                Size = UDim2.new(1, 0, 0, 40),
+                BackgroundTransparency = 1,
+                Text = "Long-press any element and tap Add to Favorite",
+                Font = Enum.Font.Gotham,
+                TextSize = 11.5,
+                TextColor3 = self.Theme.Placeholder,
+                ZIndex = 38,
+            })
+            return
+        end
+        for _, fav in ipairs(self.Favorites) do
+            local row = Create("Frame", {
+                Parent = FavScroll,
+                Size = UDim2.new(1, 0, 0, 36),
+                BackgroundColor3 = self.Theme.ElementBackground,
+                BackgroundTransparency = 0.25,
+                ZIndex = 38,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+            })
+            Create("TextLabel", {
+                Parent = row,
+                Position = UDim2.new(0, 10, 0, 0),
+                Size = UDim2.new(1, -120, 1, 0),
+                BackgroundTransparency = 1,
+                Text = fav.Title,
+                Font = Enum.Font.GothamMedium,
+                TextSize = 12,
+                TextColor3 = self.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 39,
+            })
+            local goBtn = Create("TextButton", {
+                Parent = row,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -60, 0.5, 0),
+                Size = UDim2.fromOffset(48, 22),
+                BackgroundColor3 = self.Theme.Primary,
+                Text = "Open",
+                Font = Enum.Font.GothamBold,
+                TextSize = 10,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+                ZIndex = 39,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 5) }),
+            })
+            goBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                FavOverlay.Visible = false
+                if fav.OpenFn then fav.OpenFn() end
+            end)
+            local rmBtn = Create("TextButton", {
+                Parent = row,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -8, 0.5, 0),
+                Size = UDim2.fromOffset(46, 22),
+                BackgroundColor3 = self.Theme.Button,
+                Text = "Remove",
+                Font = Enum.Font.GothamBold,
+                TextSize = 10,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+                ZIndex = 39,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 5) }),
+            })
+            rmBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                for idx, item in ipairs(self.Favorites) do
+                    if item == fav then
+                        table.remove(self.Favorites, idx)
+                        break
+                    end
+                end
+                self:_RefreshFavoritesDrawer()
+            end)
+        end
+    end
+
+    Window:AddTopbarButton({
+        Icon = "star",
+        Callback = function()
+            Window:_RefreshFavoritesDrawer()
+            FavOverlay.Visible = not FavOverlay.Visible
+        end,
+    })
+
+    if KeySysEnabled then
+        local function IsKeyValid(inputKey)
+            if type(KeySysCallback) == "function" then
+                local ok, res = pcall(KeySysCallback, inputKey)
+                if ok then return res == true end
+            end
+            if type(KeySysKeys) == "string" then
+                return inputKey == KeySysKeys
+            elseif type(KeySysKeys) == "table" then
+                for _, k in ipairs(KeySysKeys) do
+                    if inputKey == k then return true end
+                end
+            end
+            return false
+        end
+
+        local keyFilePath = Window.Folder .. "/key.txt"
+        local unlockedBySave = false
+        if KeySysSave and isfile and readfile and isfile(keyFilePath) then
+            local ok, saved = pcall(readfile, keyFilePath)
+            if ok and IsKeyValid(tostring(saved):gsub("%s+", "")) then
+                unlockedBySave = true
+            end
+        end
+
+        if not unlockedBySave then
+            MainFrame.Visible = false
+            FloatBtn.Visible = false
+
+            local KeyGate = Create("CanvasGroup", {
+                Name = "OxygenKeyGate",
+                Parent = ScreenGui,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromOffset(320, 195),
+                BackgroundColor3 = InitialTheme.Background,
+                BackgroundTransparency = IsTransparent and 0.1 or 0.02,
+                GroupTransparency = 0,
+                ZIndex = 80,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+            })
+            local kgStroke = Create("UIStroke", {
+                Parent = KeyGate,
+                Thickness = 1.6,
+                Transparency = 0.2,
+                Color = Color3.fromRGB(255, 255, 255),
+            })
+            Create("UIGradient", {
+                Parent = kgStroke,
+                Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, InitialTheme.Primary),
+                    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+                    ColorSequenceKeypoint.new(1, InitialTheme.Primary),
+                }),
+            })
+            MakeDraggable(KeyGate, KeyGate)
+
+            Create("TextLabel", {
+                Parent = KeyGate,
+                Position = UDim2.new(0, 16, 0, 14),
+                Size = UDim2.new(1, -56, 0, 20),
+                BackgroundTransparency = 1,
+                Text = KeySysTitle,
+                Font = Enum.Font.GothamBold,
+                TextSize = 14.5,
+                TextColor3 = InitialTheme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 81,
+            })
+
+            Create("TextLabel", {
+                Parent = KeyGate,
+                Position = UDim2.new(0, 16, 0, 36),
+                Size = UDim2.new(1, -32, 0, 16),
+                BackgroundTransparency = 1,
+                Text = KeySysSubtitle,
+                Font = Enum.Font.Gotham,
+                TextSize = 11,
+                TextColor3 = InitialTheme.Placeholder,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 81,
+            })
+
+            local KeyCloseBtn = Create("TextButton", {
+                Parent = KeyGate,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -12, 0, 12),
+                Size = UDim2.fromOffset(24, 24),
+                BackgroundColor3 = InitialTheme.ElementBackground,
+                Text = "X",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11,
+                TextColor3 = InitialTheme.Text,
+                AutoButtonColor = false,
+                ZIndex = 82,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            })
+            KeyCloseBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                ScreenGui:Destroy()
+            end)
+
+            local KeyBox = Create("TextBox", {
+                Parent = KeyGate,
+                Position = UDim2.new(0, 16, 0, 66),
+                Size = UDim2.new(1, -32, 0, 34),
+                BackgroundColor3 = InitialTheme.PanelBackground,
+                BackgroundTransparency = 0.15,
+                Text = "",
+                PlaceholderText = "Paste key here...",
+                PlaceholderColor3 = InitialTheme.Placeholder,
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextColor3 = InitialTheme.Text,
+                ClearTextOnFocus = false,
+                ZIndex = 81,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+                Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+            })
+            Create("UIStroke", { Parent = KeyBox, Thickness = 1, Transparency = 0.8, Color = InitialTheme.Outline })
+
+            local StatusLbl = Create("TextLabel", {
+                Parent = KeyGate,
+                Position = UDim2.new(0, 16, 0, 106),
+                Size = UDim2.new(1, -32, 0, 16),
+                BackgroundTransparency = 1,
+                Text = "",
+                Font = Enum.Font.GothamMedium,
+                TextSize = 11,
+                TextColor3 = InitialTheme.Primary,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 81,
+            })
+
+            local GetKeyBtn = Create("TextButton", {
+                Parent = KeyGate,
+                Position = UDim2.new(0, 16, 1, -46),
+                Size = UDim2.new(0.47, -4, 0, 32),
+                BackgroundColor3 = InitialTheme.ElementBackground,
+                Text = "Get Key",
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextColor3 = InitialTheme.Text,
+                AutoButtonColor = false,
+                ZIndex = 81,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            GetKeyBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                if setclipboard then pcall(setclipboard, KeySysUrl) end
+                StatusLbl.Text = "Key link copied to clipboard!"
+            end)
+
+            local VerifyBtn = Create("TextButton", {
+                Parent = KeyGate,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -16, 1, -46),
+                Size = UDim2.new(0.47, -4, 0, 32),
+                BackgroundColor3 = InitialTheme.Primary,
+                Text = "Verify Key",
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+                ZIndex = 81,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            VerifyBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                local k = tostring(KeyBox.Text or ""):gsub("%s+", "")
+                if IsKeyValid(k) then
+                    if KeySysSave and writefile then
+                        pcall(function()
+                            if isfolder and makefolder and not isfolder(Window.Folder) then
+                                makefolder(Window.Folder)
+                            end
+                            writefile(keyFilePath, k)
+                        end)
+                    end
+                    StatusLbl.Text = "Key verified! Loading..."
+                    Tween(KeyGate, 0.22, { GroupTransparency = 1 })
+                    task.delay(0.24, function()
+                        if KeyGate then KeyGate:Destroy() end
+                        FloatBtn.Visible = true
+                        Window:SetVisible(true)
+                    end)
+                else
+                    StatusLbl.Text = "Invalid key! Please try again."
+                end
+            end)
+        end
     end
 
     return Window
