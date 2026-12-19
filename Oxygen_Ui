@@ -7,6 +7,9 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local TeleportService = game:GetService("TeleportService")
+local SoundService = game:GetService("SoundService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -404,10 +407,106 @@ OxygenUi.Themes = {
     },
 }
 
-OxygenUi.ThemeOrder = {
-    "Dark", "Light", "Rose", "Plant", "Red", "Indigo",
-    "Sky", "Violet", "Amber", "Emerald", "Crimson", "Midnight",
+OxygenUi.Themes.Purple = {
+    Name = "Purple",
+    Swatch = Color3.fromRGB(160, 90, 255),
+    Background = Color3.fromRGB(16, 10, 28),
+    ElementBackground = Color3.fromRGB(40, 27, 66),
+    PanelBackground = Color3.fromRGB(26, 17, 44),
+    Text = Color3.fromRGB(246, 240, 255),
+    Placeholder = Color3.fromRGB(178, 162, 208),
+    Outline = Color3.fromRGB(92, 62, 150),
+    Primary = Color3.fromRGB(160, 90, 255),
+    Toggle = Color3.fromRGB(232, 124, 255),
+    Slider = Color3.fromRGB(160, 90, 255),
+    Button = Color3.fromRGB(130, 68, 224),
+    Icon = Color3.fromRGB(232, 124, 255),
 }
+
+OxygenUi.Themes.Ocean = {
+    Name = "Ocean",
+    Swatch = Color3.fromRGB(60, 160, 255),
+    Background = Color3.fromRGB(8, 16, 30),
+    ElementBackground = Color3.fromRGB(21, 41, 70),
+    PanelBackground = Color3.fromRGB(13, 27, 48),
+    Text = Color3.fromRGB(238, 247, 255),
+    Placeholder = Color3.fromRGB(160, 186, 212),
+    Outline = Color3.fromRGB(52, 98, 152),
+    Primary = Color3.fromRGB(60, 160, 255),
+    Toggle = Color3.fromRGB(96, 232, 255),
+    Slider = Color3.fromRGB(60, 160, 255),
+    Button = Color3.fromRGB(36, 126, 214),
+    Icon = Color3.fromRGB(96, 232, 255),
+}
+
+OxygenUi.ThemeOrder = {
+    "Dark", "Purple", "Ocean", "Light", "Rose", "Plant", "Red",
+    "Indigo", "Sky", "Violet", "Amber", "Emerald", "Crimson", "Midnight",
+}
+
+OxygenUi.Assets = {
+    Glow = "92431364077340",
+    Purple = {
+        Logo = "123615815422035",
+        Orb = "133378396486698",
+        Frame = "131756076266159",
+        Background = "102523729349824",
+    },
+    Red = {
+        Logo = "115982272153815",
+        Orb = "95076784438630",
+        Frame = "91600520939175",
+        Background = "100707206977156",
+    },
+    Ocean = {
+        Logo = "89133594417960",
+        Orb = "89248025842086",
+        Frame = "101686088988157",
+        Background = "99437625623566",
+    },
+}
+
+OxygenUi.Styles = {
+    Bubbles = { Count = 16, Min = 8, Max = 26, Speed = { 18, 40 }, Alpha = 0.45 },
+    Water = { Count = 9, Min = 30, Max = 78, Speed = { 8, 16 }, Alpha = 0.68 },
+    Glass = { Count = 5, Min = 90, Max = 150, Speed = { 2, 5 }, Alpha = 0.82 },
+    Off = { Count = 0, Min = 0, Max = 0, Speed = { 0, 0 }, Alpha = 1 },
+}
+
+OxygenUi.StyleOrder = { "Bubbles", "Water", "Glass", "Off" }
+
+local function FormatAssetId(raw)
+    if type(raw) ~= "string" and type(raw) ~= "number" then return "" end
+    local s = tostring(raw):gsub("%s+", "")
+    if s == "" then return "" end
+    if s:find("rbxassetid://") then return s end
+    if s:match("^%d+$") then return "rbxassetid://" .. s end
+    return s
+end
+
+local function ResolveThemeAssets(themeName)
+    local tbl = OxygenUi.Assets[themeName]
+    if tbl then return tbl end
+    if themeName == "Crimson" or themeName == "Rose" then
+        return OxygenUi.Assets.Red
+    elseif themeName == "Sky" or themeName == "Midnight" or themeName == "Indigo" then
+        return OxygenUi.Assets.Ocean
+    end
+    return OxygenUi.Assets.Purple
+end
+
+function OxygenUi:SetAssets(newAssets)
+    if type(newAssets) ~= "table" then return end
+    for k, v in pairs(newAssets) do
+        if type(v) == "table" and type(self.Assets[k]) == "table" then
+            for sk, sv in pairs(v) do
+                self.Assets[k][sk] = sv
+            end
+        else
+            self.Assets[k] = v
+        end
+    end
+end
 
 local function Create(className, props, children)
     local inst = Instance.new(className)
@@ -503,7 +602,7 @@ end
 function OxygenUi:CreateWindow(Config)
     Config = Config or {}
     local TitleText       = Config.Title or Config.Name or "Oxygen Ui"
-    local VersionText     = Config.Version or "V5"
+    local VersionText     = Config.Version or "V6"
     local SubtitleText    = Config.Subtitle or Config.Author or "Oxygen Edition"
     local BadgeText       = Config.Badge or "O"
     local WindowIconRaw   = Config.Icon or Config.Logo or Config.ToggleIcon or ""
@@ -520,7 +619,10 @@ function OxygenUi:CreateWindow(Config)
     local ParticlesOn     = (Config.Particles ~= false)
     local ParticleStyle   = Config.ParticleStyle or "Mixed"
     local CustomPartColor = Config.ParticleColor
-    local MinimizeOrbOn   = (Config.MinimizeOrb ~= false)
+    local MinimizeOrbOn   = (Config.MinimizeOrb == true)
+    local BgStyleInit     = (OxygenUi.Styles[Config.Style] and Config.Style) or "Bubbles"
+    local WindowAlphaInit = math.clamp(tonumber(Config.Transparency) or (IsTransparent and 0.14 or 0.02), 0, 0.7)
+    local BgImageEnabled  = (Config.BackgroundImage ~= false)
     local KeySysEnabled   = (Config.KeySystem == true)
     local KeySysTitle     = Config.KeyTitle or (TitleText .. " Key System")
     local KeySysSubtitle  = Config.KeySubtitle or "Enter your key to unlock"
@@ -571,6 +673,9 @@ function OxygenUi:CreateWindow(Config)
         ParticleStyle = ParticleStyle,
         CustomParticleColor = CustomPartColor,
         MinimizeOrbEnabled = MinimizeOrbOn,
+        Style = BgStyleInit,
+        WindowTransparency = WindowAlphaInit,
+        BackgroundImageEnabled = BgImageEnabled,
         CustomGradient = CustomGradInit,
         Favorites = {},
         GradientListeners = {},
@@ -795,7 +900,7 @@ function OxygenUi:CreateWindow(Config)
 
     Window:BindTheme(MainFrame, "BackgroundColor3", function(t) return t.Background end)
     Window:BindTheme(MainFrame, "BackgroundTransparency", function(_, transp)
-        return transp and 0.14 or 0.02
+        return Window.WindowTransparency or (transp and 0.14 or 0.02)
     end)
 
     local MainStroke = Create("UIStroke", {
@@ -812,6 +917,29 @@ function OxygenUi:CreateWindow(Config)
             ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
             ColorSequenceKeypoint.new(1, InitialTheme.Primary),
         }),
+    })
+
+    local initAssets = ResolveThemeAssets(InitialTheme.Name)
+    local BackgroundImage = Create("ImageLabel", {
+        Name = "BackgroundImage",
+        Parent = MainFrame,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Image = FormatAssetId(initAssets.Background),
+        ImageTransparency = BgImageEnabled and 0.42 or 1,
+        ScaleType = Enum.ScaleType.Crop,
+        ZIndex = 0,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+    })
+
+    local BubbleLayer = Create("Frame", {
+        Name = "BubbleLayer",
+        Parent = MainFrame,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 1,
     })
 
     local ParticleLayer = Create("Frame", {
@@ -852,64 +980,9 @@ function OxygenUi:CreateWindow(Config)
     })
     Window:BindTheme(TopLine, "BackgroundColor3", function(t) return t.Outline end)
 
-    local LogoBadge = Create("Frame", {
-        Parent = Topbar,
-        Position = UDim2.new(0, 0, 0.5, -13),
-        Size = UDim2.fromOffset(26, 26),
-        BackgroundColor3 = InitialTheme.ElementBackground,
-        BackgroundTransparency = 0.25,
-    }, {
-        Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
-    })
-    local LogoStroke = Create("UIStroke", {
-        Parent = LogoBadge,
-        Thickness = 1.4,
-        Transparency = 0.25,
-        Color = Color3.fromRGB(255, 255, 255),
-    })
-    local LogoBorderGrad = Create("UIGradient", {
-        Parent = LogoStroke,
-        Enabled = AnimatedBorder,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, InitialTheme.Primary),
-            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1, InitialTheme.Primary),
-        }),
-    })
-    Window:BindTheme(LogoBadge, "BackgroundColor3", function(t) return t.ElementBackground end)
-
-    local LogoLetter = Create("TextLabel", {
-        Parent = LogoBadge,
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Text = BadgeText,
-        Font = Enum.Font.GothamBlack,
-        TextSize = 13,
-        TextColor3 = InitialTheme.Primary,
-        Visible = (WindowIconId == ""),
-    })
-    Window:BindTheme(LogoLetter, "TextColor3", function(t) return t.Primary end)
-
-    local LogoIcon = Create("ImageLabel", {
-        Parent = LogoBadge,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(18, 18),
-        BackgroundTransparency = 1,
-        Image = WindowIconId,
-        ImageColor3 = IsCustomAsset and (Config.IconColor or Color3.fromRGB(255, 255, 255)) or InitialTheme.Primary,
-        ScaleType = Enum.ScaleType.Fit,
-        Visible = (WindowIconId ~= ""),
-    }, {
-        Create("UICorner", { CornerRadius = UDim.new(0, 5) }),
-    })
-    if not IsCustomAsset and not Config.IconColor then
-        Window:BindTheme(LogoIcon, "ImageColor3", function(t) return t.Primary end)
-    end
-
     local TitleLabel = Create("TextLabel", {
         Parent = Topbar,
-        Position = UDim2.new(0, 35, 0, 6),
+        Position = UDim2.new(0, 2, 0, 6),
         Size = UDim2.new(0, 0, 0, 17),
         AutomaticSize = Enum.AutomaticSize.X,
         BackgroundTransparency = 1,
@@ -923,7 +996,7 @@ function OxygenUi:CreateWindow(Config)
 
     local VersionPill = Create("TextLabel", {
         Parent = Topbar,
-        Position = UDim2.new(0, 35 + TitleLabel.TextBounds.X + 6, 0, 7),
+        Position = UDim2.new(0, 2 + TitleLabel.TextBounds.X + 6, 0, 7),
         Size = UDim2.fromOffset(26, 15),
         BackgroundColor3 = InitialTheme.ElementBackground,
         BackgroundTransparency = 0.25,
@@ -938,12 +1011,12 @@ function OxygenUi:CreateWindow(Config)
     Window:BindTheme(VersionPill, "TextColor3", function(t) return t.Placeholder end)
 
     TitleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-        VersionPill.Position = UDim2.new(0, 35 + TitleLabel.AbsoluteSize.X + 6, 0, 7)
+        VersionPill.Position = UDim2.new(0, 2 + TitleLabel.AbsoluteSize.X + 6, 0, 7)
     end)
 
     local SubtitleLabel = Create("TextLabel", {
         Parent = Topbar,
-        Position = UDim2.new(0, 35, 0, 24),
+        Position = UDim2.new(0, 2, 0, 24),
         Size = UDim2.new(0, 0, 0, 13),
         AutomaticSize = Enum.AutomaticSize.X,
         BackgroundTransparency = 1,
@@ -957,7 +1030,7 @@ function OxygenUi:CreateWindow(Config)
 
     local TimerLabel = Create("TextLabel", {
         Parent = Topbar,
-        Position = UDim2.new(0, 35 + SubtitleLabel.TextBounds.X + 8, 0, 24),
+        Position = UDim2.new(0, 2 + SubtitleLabel.TextBounds.X + 8, 0, 24),
         Size = UDim2.fromOffset(52, 13),
         BackgroundTransparency = 1,
         Text = "00:00:00",
@@ -969,7 +1042,7 @@ function OxygenUi:CreateWindow(Config)
     Window:BindTheme(TimerLabel, "TextColor3", function(t) return t.Primary end)
 
     SubtitleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-        TimerLabel.Position = UDim2.new(0, 35 + SubtitleLabel.AbsoluteSize.X + 8, 0, 24)
+        TimerLabel.Position = UDim2.new(0, 2 + SubtitleLabel.AbsoluteSize.X + 8, 0, 24)
     end)
 
     local ControlsHolder = Create("Frame", {
@@ -1208,9 +1281,22 @@ function OxygenUi:CreateWindow(Config)
         TextSize = 17,
         TextColor3 = InitialTheme.Primary,
         AutoButtonColor = false,
+        ZIndex = 10,
     }, {
         Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
     })
+    local FloatGlow = Create("ImageLabel", {
+        Parent = FloatBtn,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(66, 66),
+        BackgroundTransparency = 1,
+        Image = FormatAssetId(OxygenUi.Assets.Glow),
+        ImageColor3 = InitialTheme.Primary,
+        ImageTransparency = 0.65,
+        ZIndex = 9,
+    })
+    Window:BindTheme(FloatGlow, "ImageColor3", function(t) return t.Primary end)
     local FloatIcon = Create("ImageLabel", {
         Parent = FloatBtn,
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1366,12 +1452,193 @@ function OxygenUi:CreateWindow(Config)
         end)
     end
 
+    local activeBubbles = {}
+
+    function Window:RebuildBubbles()
+        for i = #activeBubbles, 1, -1 do
+            local b = activeBubbles[i]
+            if b.Inst and b.Inst.Parent then
+                b.Inst:Destroy()
+            end
+            table.remove(activeBubbles, i)
+        end
+        local styleCfg = OxygenUi.Styles[self.Style] or OxygenUi.Styles.Bubbles
+        if styleCfg.Count <= 0 then
+            BubbleLayer.Visible = false
+            return
+        end
+        BubbleLayer.Visible = true
+        local tAssets = ResolveThemeAssets(self.ThemeName)
+        local orbImg = FormatAssetId(tAssets.Orb)
+        for _ = 1, styleCfg.Count do
+            local sz = math.random(styleCfg.Min, styleCfg.Max)
+            local sx = math.random(4, 96) / 100
+            local sy = math.random(0, 100) / 100
+            local spd = math.random(styleCfg.Speed[1], styleCfg.Speed[2]) / 320
+            local phase = math.random(0, 628) / 100
+            local amp = math.random(6, 20) / 1000
+            local bInst
+            if orbImg ~= "" then
+                bInst = Create("ImageLabel", {
+                    Parent = BubbleLayer,
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(sx, 0, sy, 0),
+                    Size = UDim2.fromOffset(sz, sz),
+                    BackgroundTransparency = 1,
+                    Image = orbImg,
+                    ImageColor3 = self.Theme.Primary,
+                    ImageTransparency = styleCfg.Alpha,
+                    ScaleType = Enum.ScaleType.Fit,
+                    ZIndex = 1,
+                })
+            else
+                bInst = Create("Frame", {
+                    Parent = BubbleLayer,
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(sx, 0, sy, 0),
+                    Size = UDim2.fromOffset(sz, sz),
+                    BackgroundColor3 = self.Theme.Primary,
+                    BackgroundTransparency = math.clamp(styleCfg.Alpha + 0.12, 0, 0.96),
+                    BorderSizePixel = 0,
+                    ZIndex = 1,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                    Create("UIStroke", {
+                        Thickness = 1,
+                        Transparency = styleCfg.Alpha,
+                        Color = Color3.fromRGB(255, 255, 255),
+                    }),
+                })
+            end
+            table.insert(activeBubbles, {
+                Inst = bInst,
+                IsImg = (orbImg ~= ""),
+                BaseX = sx,
+                Y = sy,
+                Speed = spd,
+                Phase = phase,
+                Amp = amp,
+                Alpha = styleCfg.Alpha,
+            })
+        end
+    end
+
+    function Window:SetStyle(styleName)
+        if not OxygenUi.Styles[styleName] then return end
+        self.Style = styleName
+        self:RebuildBubbles()
+    end
+
+    function Window:SetTransparency(alpha)
+        local clamped = math.clamp(tonumber(alpha) or 0.14, 0, 0.7)
+        self.WindowTransparency = clamped
+        self.Transparent = (clamped > 0.05)
+        Tween(MainFrame, 0.18, { BackgroundTransparency = clamped })
+    end
+
+    function Window:SetBackgroundImage(state)
+        self.BackgroundImageEnabled = (state == true)
+        Tween(BackgroundImage, 0.22, { ImageTransparency = self.BackgroundImageEnabled and 0.42 or 1 })
+    end
+
+    function Window:RefreshVisualAssets()
+        local tAssets = ResolveThemeAssets(self.ThemeName)
+        BackgroundImage.Image = FormatAssetId(tAssets.Background)
+        BackgroundImage.ImageTransparency = self.BackgroundImageEnabled and 0.42 or 1
+        self:RebuildBubbles()
+    end
+
+    local origSetTheme = Window.SetTheme
+    function Window:SetTheme(themeName, instant)
+        origSetTheme(self, themeName, instant)
+        self:RefreshVisualAssets()
+    end
+
+    local WatermarkGui = nil
+    local WatermarkConn = nil
+    function Window:AddWatermark(wcfg)
+        wcfg = wcfg or {}
+        if WatermarkGui then WatermarkGui:Destroy() end
+        if WatermarkConn then WatermarkConn:Disconnect() WatermarkConn = nil end
+
+        local wm = Create("Frame", {
+            Name = "OxygenWatermark",
+            Parent = ScreenGui,
+            Position = wcfg.Position or UDim2.new(0, 14, 0, 14),
+            Size = UDim2.fromOffset(0, 28),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = self.Theme.Background,
+            BackgroundTransparency = 0.12,
+            ZIndex = 30,
+        }, {
+            Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            Create("UIPadding", {
+                PaddingLeft = UDim.new(0, 12),
+                PaddingRight = UDim.new(0, 12),
+            }),
+        })
+        local wmStroke = Create("UIStroke", {
+            Parent = wm,
+            Thickness = 1.2,
+            Transparency = 0.35,
+            Color = self.Theme.Primary,
+        })
+        local wmLbl = Create("TextLabel", {
+            Parent = wm,
+            Size = UDim2.new(0, 0, 1, 0),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            Text = TitleText,
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            TextColor3 = self.Theme.Text,
+            ZIndex = 31,
+        })
+        self:BindTheme(wm, "BackgroundColor3", function(t) return t.Background end)
+        self:BindTheme(wmStroke, "Color", function(t) return t.Primary end)
+        self:BindTheme(wmLbl, "TextColor3", function(t) return t.Text end)
+        MakeDraggable(wm, wm)
+
+        local frameCount = 0
+        local lastCheck = tick()
+        local lastFps = 60
+        WatermarkConn = RunService.RenderStepped:Connect(function()
+            if not wm or not wm.Parent then
+                if WatermarkConn then WatermarkConn:Disconnect() WatermarkConn = nil end
+                return
+            end
+            frameCount = frameCount + 1
+            local now = tick()
+            if now - lastCheck >= 0.5 then
+                lastFps = math.floor((frameCount / (now - lastCheck)) + 0.5)
+                frameCount = 0
+                lastCheck = now
+                local ping = 0
+                pcall(function()
+                    ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+                end)
+                local parts = { TitleText }
+                if wcfg.ShowFPS ~= false then table.insert(parts, tostring(lastFps) .. " FPS") end
+                if wcfg.ShowPing ~= false then table.insert(parts, tostring(ping) .. " ms") end
+                if wcfg.ShowTime ~= false then table.insert(parts, os.date("%H:%M:%S")) end
+                if wcfg.ShowUser == true then table.insert(parts, LocalPlayer.Name) end
+                wmLbl.Text = table.concat(parts, "  |  ")
+            end
+        end)
+        WatermarkGui = wm
+        return wm
+    end
+
+    function Window:RemoveWatermark()
+        if WatermarkConn then WatermarkConn:Disconnect() WatermarkConn = nil end
+        if WatermarkGui then WatermarkGui:Destroy() WatermarkGui = nil end
+    end
+
+    Window:RebuildBubbles()
+
     function Window:SetIcon(newIcon)
         local resolved = (type(newIcon) == "string" and newIcon ~= "") and OxygenUi:GetIcon(newIcon) or ""
         local hasImg = (resolved ~= "")
-        LogoIcon.Image = resolved
-        LogoIcon.Visible = hasImg
-        LogoLetter.Visible = not hasImg
         FloatIcon.Image = resolved
         FloatIcon.Visible = hasImg
         FloatBtn.Text = hasImg and "" or BadgeText
@@ -1384,15 +1651,12 @@ function OxygenUi:CreateWindow(Config)
         MainStroke.Thickness = self.AnimatedBorder and 1.6 or 1
         MainStroke.Transparency = self.AnimatedBorder and 0.22 or 0.88
         MainBorderGrad.Enabled = self.AnimatedBorder
-        LogoBorderGrad.Enabled = self.AnimatedBorder
         FloatBorderGrad.Enabled = self.AnimatedBorder
         if not self.AnimatedBorder then
             MainStroke.Color = self.Theme.Outline
-            LogoStroke.Color = self.Theme.Outline
             FloatStroke.Color = self.Theme.Outline
         else
             MainStroke.Color = Color3.fromRGB(255, 255, 255)
-            LogoStroke.Color = Color3.fromRGB(255, 255, 255)
             FloatStroke.Color = Color3.fromRGB(255, 255, 255)
         end
     end
@@ -1591,6 +1855,14 @@ function OxygenUi:CreateWindow(Config)
                 Tween(MinimizeOrb, 0.28, { Size = UDim2.fromOffset(66, 66) }, Enum.EasingStyle.Back)
             else
                 Tween(MainFrame, 0.22, { Size = UDim2.fromOffset(Window.CurrentSize.X.Offset, 46) })
+                task.delay(0.14, function()
+                    if Window.Minimized and not Window.MinimizeOrbEnabled then
+                        Sidebar.Visible = false
+                        PagesHolder.Visible = false
+                        TopLine.Visible = false
+                        BubbleLayer.Visible = false
+                    end
+                end)
             end
         else
             MinIcon.Image = BuiltinIcons.minimize
@@ -1607,6 +1879,12 @@ function OxygenUi:CreateWindow(Config)
                 Tween(MainFrame, 0.24, { GroupTransparency = 0 })
                 Tween(MainScale, 0.26, { Scale = 1 }, Enum.EasingStyle.Back)
             else
+                Sidebar.Visible = true
+                PagesHolder.Visible = true
+                TopLine.Visible = true
+                if (OxygenUi.Styles[Window.Style] and OxygenUi.Styles[Window.Style].Count or 0) > 0 then
+                    BubbleLayer.Visible = true
+                end
                 Tween(MainFrame, 0.24, { Size = Window.CurrentSize })
             end
         end
@@ -1726,7 +2004,6 @@ function OxygenUi:CreateWindow(Config)
         if Window.AnimatedBorder then
             local rot = (now * 85) % 360
             MainBorderGrad.Rotation = rot
-            LogoBorderGrad.Rotation = rot
             FloatBorderGrad.Rotation = rot
             if Window.BorderMode == "Rainbow" then
                 local c1 = Color3.fromHSV((now * 0.18) % 1, 0.85, 1)
@@ -1738,8 +2015,8 @@ function OxygenUi:CreateWindow(Config)
                     ColorSequenceKeypoint.new(1, c3),
                 })
                 MainBorderGrad.Color = seq
-                LogoBorderGrad.Color = seq
                 FloatBorderGrad.Color = seq
+                OrbBorderGrad.Color = seq
             elseif Window.BorderMode == "Custom" and Window.CustomGradient then
                 local c1 = Window.CustomGradient.Color1 or Window.Theme.Primary
                 local c2 = Window.CustomGradient.Color2 or Color3.fromRGB(255, 255, 255)
@@ -1749,7 +2026,6 @@ function OxygenUi:CreateWindow(Config)
                     ColorSequenceKeypoint.new(1, c1),
                 })
                 MainBorderGrad.Color = seq
-                LogoBorderGrad.Color = seq
                 FloatBorderGrad.Color = seq
                 OrbBorderGrad.Color = seq
             else
@@ -1760,9 +2036,22 @@ function OxygenUi:CreateWindow(Config)
                     ColorSequenceKeypoint.new(1, p),
                 })
                 MainBorderGrad.Color = seq
-                LogoBorderGrad.Color = seq
                 FloatBorderGrad.Color = seq
                 OrbBorderGrad.Color = seq
+            end
+        end
+
+        if MainFrame.Visible and not Window.Minimized and BubbleLayer.Visible then
+            for _, b in ipairs(activeBubbles) do
+                if b.Inst and b.Inst.Parent then
+                    b.Y = b.Y - (b.Speed * dt)
+                    if b.Y < -0.15 then
+                        b.Y = 1.15
+                        b.BaseX = math.random(4, 96) / 100
+                    end
+                    local bx = b.BaseX + math.sin((now * 1.1) + b.Phase) * b.Amp
+                    b.Inst.Position = UDim2.new(bx, 0, b.Y, 0)
+                end
             end
         end
 
@@ -4118,15 +4407,679 @@ function OxygenUi:CreateWindow(Config)
                 end,
             })
 
+            HostObj:AddStylePicker({
+                Title = "Background Style",
+                Description = "Choose floating bubbles, water orbs, glass, or off",
+            })
+
+            HostObj:Toggle({
+                Title = "Theme Background Image",
+                Desc = "Show themed atmospheric artwork behind controls",
+                Default = Window.BackgroundImageEnabled,
+                Flag = "Oxygen_BgImage",
+                Callback = function(v)
+                    Window:SetBackgroundImage(v)
+                end,
+            })
+
+            HostObj:Slider({
+                Title = "Window Transparency",
+                Desc = "Adjust main window glass transparency",
+                Min = 0,
+                Max = 70,
+                Default = math.floor((Window.WindowTransparency or 0.14) * 100),
+                Step = 1,
+                Suffix = "%",
+                Flag = "Oxygen_WinTransparency",
+                Callback = function(v)
+                    Window:SetTransparency(v / 100)
+                end,
+            })
+
+            HostObj:Toggle({
+                Title = "Watermark Overlay",
+                Desc = "Display floating FPS, Ping and Clock pill",
+                Default = false,
+                Flag = "Oxygen_Watermark",
+                Callback = function(v)
+                    if v then
+                        Window:AddWatermark({ ShowFPS = true, ShowPing = true, ShowTime = true })
+                    else
+                        Window:RemoveWatermark()
+                    end
+                end,
+            })
+
             HostObj:Toggle({
                 Title = "Spinning Minimize Orb",
-                Desc = "Show rotating center orb when minimized",
+                Desc = "Show rotating center orb when minimized (off by default)",
                 Default = Window.MinimizeOrbEnabled,
                 Flag = "Oxygen_MinimizeOrb",
                 Callback = function(v)
                     Window:SetMinimizeOrb(v)
                 end,
             })
+        end
+
+        function HostObj:AddStylePicker(SCfg)
+            SCfg = SCfg or {}
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 62),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.25,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 7),
+                    PaddingBottom = UDim.new(0, 7),
+                    PaddingLeft = UDim.new(0, 10),
+                    PaddingRight = UDim.new(0, 10),
+                }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+
+            local hdr = Create("TextLabel", {
+                Parent = Card,
+                Size = UDim2.new(1, 0, 0, 16),
+                BackgroundTransparency = 1,
+                Text = SCfg.Title or "Background Style",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(hdr, "TextColor3", function(t) return t.Text end)
+
+            local Row = Create("Frame", {
+                Parent = Card,
+                Position = UDim2.new(0, 0, 0, 22),
+                Size = UDim2.new(1, 0, 0, 26),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+
+            local styleBtns = {}
+            local function RefreshStyleBtns()
+                for sName, info in pairs(styleBtns) do
+                    local active = (Window.Style == sName)
+                    Tween(info.Btn, 0.16, {
+                        BackgroundColor3 = active and Window.Theme.Primary or Window.Theme.PanelBackground,
+                        BackgroundTransparency = active and 0.1 or 0.25,
+                    })
+                    info.Stroke.Transparency = active and 0.15 or 0.78
+                end
+            end
+
+            for _, sName in ipairs(OxygenUi.StyleOrder) do
+                local b = Create("TextButton", {
+                    Parent = Row,
+                    Size = UDim2.new(0.25, -4.5, 1, 0),
+                    BackgroundColor3 = (Window.Style == sName) and Window.Theme.Primary or Window.Theme.PanelBackground,
+                    BackgroundTransparency = (Window.Style == sName) and 0.1 or 0.25,
+                    Text = sName,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10.5,
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    AutoButtonColor = false,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                })
+                local st = Create("UIStroke", {
+                    Parent = b,
+                    Thickness = 1,
+                    Transparency = (Window.Style == sName) and 0.15 or 0.78,
+                    Color = Color3.fromRGB(255, 255, 255),
+                })
+                styleBtns[sName] = { Btn = b, Stroke = st }
+                b.MouseButton1Click:Connect(function()
+                    PlayClick()
+                    Window:SetStyle(sName)
+                    RefreshStyleBtns()
+                    if SCfg.Callback then task.spawn(SCfg.Callback, sName) end
+                end)
+            end
+
+            return RegisterInList(targetElements, Card, SCfg.Title or "Background Style", {
+                SetStyle = function(_, name)
+                    Window:SetStyle(name)
+                    RefreshStyleBtns()
+                end,
+                Instance = Card,
+            }, SCfg.Description or SCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddStats(SCfg)
+            SCfg = SCfg or {}
+            local items = SCfg.Items or {}
+            local count = math.max(1, #items)
+            local Row = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 50),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+            local labels = {}
+            for _, it in ipairs(items) do
+                local tile = Create("Frame", {
+                    Parent = Row,
+                    Size = UDim2.new(1 / count, -((count - 1) * 6) / count, 1, 0),
+                    BackgroundColor3 = Window.Theme.ElementBackground,
+                    BackgroundTransparency = 0.22,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+                })
+                Window:BindTheme(tile, "BackgroundColor3", function(t) return t.ElementBackground end)
+                Create("UIStroke", { Parent = tile, Thickness = 1, Transparency = 0.85, Color = Window.Theme.Outline })
+
+                local valLbl = Create("TextLabel", {
+                    Parent = tile,
+                    Position = UDim2.new(0, 6, 0, 8),
+                    Size = UDim2.new(1, -12, 0, 18),
+                    BackgroundTransparency = 1,
+                    Text = tostring(it.Value or "0"),
+                    Font = Enum.Font.GothamBlack,
+                    TextSize = 14,
+                    TextColor3 = Window.Theme.Primary,
+                })
+                Window:BindTheme(valLbl, "TextColor3", function(t) return t.Primary end)
+
+                local nameLbl = Create("TextLabel", {
+                    Parent = tile,
+                    Position = UDim2.new(0, 6, 0, 28),
+                    Size = UDim2.new(1, -12, 0, 14),
+                    BackgroundTransparency = 1,
+                    Text = tostring(it.Title or "Stat"),
+                    Font = Enum.Font.Gotham,
+                    TextSize = 10,
+                    TextColor3 = Window.Theme.Placeholder,
+                })
+                Window:BindTheme(nameLbl, "TextColor3", function(t) return t.Placeholder end)
+                labels[it.Title or tostring(#labels + 1)] = valLbl
+            end
+            return RegisterInList(targetElements, Row, SCfg.Title or "Stats", {
+                Set = function(_, key, value)
+                    if labels[key] then labels[key].Text = tostring(value) end
+                end,
+                Instance = Row,
+            }, SCfg.Description or SCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddSegmented(SCfg)
+            SCfg = SCfg or {}
+            local opts = SCfg.Options or { "One", "Two" }
+            local current = SCfg.Default or opts[1]
+            local count = math.max(1, #opts)
+
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 56),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.25,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 6),
+                    PaddingBottom = UDim.new(0, 6),
+                    PaddingLeft = UDim.new(0, 10),
+                    PaddingRight = UDim.new(0, 10),
+                }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+
+            local tLbl = Create("TextLabel", {
+                Parent = Card,
+                Size = UDim2.new(1, 0, 0, 16),
+                BackgroundTransparency = 1,
+                Text = SCfg.Title or "Selector",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(tLbl, "TextColor3", function(t) return t.Text end)
+
+            local Bar = Create("Frame", {
+                Parent = Card,
+                Position = UDim2.new(0, 0, 0, 21),
+                Size = UDim2.new(1, 0, 0, 24),
+                BackgroundColor3 = Window.Theme.PanelBackground,
+                BackgroundTransparency = 0.25,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                Create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                }),
+            })
+            Window:BindTheme(Bar, "BackgroundColor3", function(t) return t.PanelBackground end)
+
+            local segBtns = {}
+            local function SetSeg(val, fire)
+                current = val
+                for name, b in pairs(segBtns) do
+                    local on = (name == current)
+                    Tween(b, 0.16, {
+                        BackgroundTransparency = on and 0 or 1,
+                        BackgroundColor3 = Window.Theme.Primary,
+                    })
+                    b.TextColor3 = on and Color3.fromRGB(255, 255, 255) or Window.Theme.Placeholder
+                end
+                if fire and SCfg.Callback then task.spawn(SCfg.Callback, current) end
+            end
+
+            for _, opt in ipairs(opts) do
+                local b = Create("TextButton", {
+                    Parent = Bar,
+                    Size = UDim2.new(1 / count, 0, 1, 0),
+                    BackgroundColor3 = Window.Theme.Primary,
+                    BackgroundTransparency = (opt == current) and 0 or 1,
+                    Text = tostring(opt),
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10.5,
+                    TextColor3 = (opt == current) and Color3.fromRGB(255, 255, 255) or Window.Theme.Placeholder,
+                    AutoButtonColor = false,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                })
+                segBtns[opt] = b
+                b.MouseButton1Click:Connect(function()
+                    PlayClick()
+                    SetSeg(opt, true)
+                end)
+            end
+
+            return RegisterInList(targetElements, Card, SCfg.Title or "Selector", {
+                Set = function(_, v) SetSeg(v, false) end,
+                Get = function() return current end,
+                Instance = Card,
+            }, SCfg.Description or SCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddStepper(SCfg)
+            SCfg = SCfg or {}
+            local minV = SCfg.Min or 0
+            local maxV = SCfg.Max or 100
+            local step = SCfg.Step or 1
+            local suffix = SCfg.Suffix or ""
+            local value = math.clamp(SCfg.Default or minV, minV, maxV)
+
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 38),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.25,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+
+            local tLbl = Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 10, 0, 0),
+                Size = UDim2.new(1, -130, 1, 0),
+                BackgroundTransparency = 1,
+                Text = SCfg.Title or "Stepper",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(tLbl, "TextColor3", function(t) return t.Text end)
+
+            local Minus = Create("TextButton", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -86, 0.5, 0),
+                Size = UDim2.fromOffset(24, 24),
+                BackgroundColor3 = Window.Theme.PanelBackground,
+                Text = "-",
+                Font = Enum.Font.GothamBlack,
+                TextSize = 14,
+                TextColor3 = Window.Theme.Text,
+                AutoButtonColor = false,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            })
+            Window:BindTheme(Minus, "BackgroundColor3", function(t) return t.PanelBackground end)
+            Window:BindTheme(Minus, "TextColor3", function(t) return t.Text end)
+
+            local ValLbl = Create("TextLabel", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -38, 0.5, 0),
+                Size = UDim2.fromOffset(44, 24),
+                BackgroundTransparency = 1,
+                Text = tostring(value) .. suffix,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Primary,
+            })
+            Window:BindTheme(ValLbl, "TextColor3", function(t) return t.Primary end)
+
+            local Plus = Create("TextButton", {
+                Parent = Card,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -10, 0.5, 0),
+                Size = UDim2.fromOffset(24, 24),
+                BackgroundColor3 = Window.Theme.Primary,
+                Text = "+",
+                Font = Enum.Font.GothamBlack,
+                TextSize = 14,
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                AutoButtonColor = false,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            })
+            Window:BindTheme(Plus, "BackgroundColor3", function(t) return t.Primary end)
+
+            local function SetValue(v, fire)
+                value = math.clamp(v, minV, maxV)
+                ValLbl.Text = tostring(value) .. suffix
+                if fire and SCfg.Callback then task.spawn(SCfg.Callback, value) end
+            end
+
+            Minus.MouseButton1Click:Connect(function() PlayClick() SetValue(value - step, true) end)
+            Plus.MouseButton1Click:Connect(function() PlayClick() SetValue(value + step, true) end)
+
+            return RegisterInList(targetElements, Card, SCfg.Title or "Stepper", {
+                Set = function(_, v) SetValue(v, false) end,
+                Get = function() return value end,
+                Instance = Card,
+            }, SCfg.Description or SCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddPlayerPicker(PCfg)
+            PCfg = PCfg or {}
+            local function GetPlayerNames()
+                local list = {}
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    table.insert(list, plr.Name)
+                end
+                if #list == 0 then table.insert(list, LocalPlayer.Name) end
+                return list
+            end
+            local dd = HostObj:Dropdown({
+                Title = PCfg.Title or "Select Player",
+                Description = PCfg.Description or PCfg.Tooltip or "Pick a player from the current server",
+                Options = GetPlayerNames(),
+                Default = LocalPlayer.Name,
+                Flag = PCfg.Flag,
+                Callback = function(name)
+                    local plr = Players:FindFirstChild(name)
+                    if PCfg.Callback then task.spawn(PCfg.Callback, plr, name) end
+                end,
+            })
+            HostObj:Button({
+                Title = PCfg.RefreshTitle or "Refresh Players",
+                Desc = "Update the player list from the server",
+                Callback = function()
+                    if dd and dd.SetOptions then
+                        dd:SetOptions(GetPlayerNames())
+                    end
+                end,
+            })
+            return dd
+        end
+
+        function HostObj:AddPlaceInfo(PCfg)
+            PCfg = PCfg or {}
+            local placeName = "Unknown Place"
+            local creatorName = "Unknown Creator"
+            pcall(function()
+                local info = MarketplaceService:GetProductInfo(game.PlaceId)
+                if info then
+                    placeName = info.Name or placeName
+                    if info.Creator and info.Creator.Name then
+                        creatorName = info.Creator.Name
+                    end
+                end
+            end)
+            return HostObj:Paragraph({
+                Title = PCfg.Title or "Place Info",
+                Desc = string.format("Name: %s
+Place ID: %s
+Creator: %s", placeName, tostring(game.PlaceId), creatorName),
+                Description = PCfg.Description or PCfg.Tooltip,
+            })
+        end
+
+        function HostObj:AddServerInfo(SCfg)
+            SCfg = SCfg or {}
+            local pCount = #Players:GetPlayers()
+            local maxP = Players.MaxPlayers or 0
+            local jobId = tostring(game.JobId ~= "" and game.JobId or "Studio-Session")
+            local p = HostObj:Paragraph({
+                Title = SCfg.Title or "Server Info",
+                Desc = string.format("Players: %d / %d
+Job ID: %s", pCount, maxP, jobId),
+                Description = SCfg.Description or SCfg.Tooltip,
+            })
+            HostObj:Button({
+                Title = "Copy Job ID",
+                Desc = "Copies this server Job ID to clipboard",
+                Callback = function()
+                    pcall(function()
+                        if setclipboard then setclipboard(jobId) end
+                    end)
+                    Window:Notify({ Title = "Copied", Desc = "Job ID copied to clipboard", Duration = 2 })
+                end,
+            })
+            HostObj:Button({
+                Title = "Rejoin Server",
+                Desc = "Reconnects to the current place",
+                Callback = function()
+                    pcall(function()
+                        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+                    end)
+                end,
+            })
+            return p
+        end
+
+        function HostObj:AddMusicPlayer(MCfg)
+            MCfg = MCfg or {}
+            local tracks = MCfg.Tracks or {}
+            local idx = 1
+            local playing = false
+            local sound = Create("Sound", {
+                Parent = SoundService,
+                Volume = MCfg.Volume or 0.35,
+                Looped = true,
+            })
+
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 68),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.22,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 8),
+                    PaddingBottom = UDim.new(0, 8),
+                    PaddingLeft = UDim.new(0, 10),
+                    PaddingRight = UDim.new(0, 10),
+                }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+
+            local trackLbl = Create("TextLabel", {
+                Parent = Card,
+                Size = UDim2.new(1, 0, 0, 16),
+                BackgroundTransparency = 1,
+                Text = (#tracks > 0 and (tracks[1].Name or "Track 1")) or "No Tracks Added",
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(trackLbl, "TextColor3", function(t) return t.Text end)
+
+            local BtnRow = Create("Frame", {
+                Parent = Card,
+                Position = UDim2.new(0, 0, 0, 24),
+                Size = UDim2.new(1, 0, 0, 26),
+                BackgroundTransparency = 1,
+            }, {
+                Create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDim.new(0, 6),
+                }),
+            })
+
+            local function MakeMusicBtn(txt, primary)
+                return Create("TextButton", {
+                    Parent = BtnRow,
+                    Size = UDim2.new(0.333, -4, 1, 0),
+                    BackgroundColor3 = primary and Window.Theme.Primary or Window.Theme.PanelBackground,
+                    Text = txt,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10.5,
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    AutoButtonColor = false,
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                })
+            end
+
+            local PrevBtn = MakeMusicBtn("Prev", false)
+            local PlayBtn = MakeMusicBtn("Play", true)
+            local NextBtn = MakeMusicBtn("Next", false)
+
+            local function LoadTrack()
+                if #tracks == 0 then return end
+                local tr = tracks[idx]
+                trackLbl.Text = tr.Name or ("Track " .. tostring(idx))
+                sound.SoundId = FormatAssetId(tr.Id or tr.SoundId or "")
+                if playing then
+                    pcall(function() sound:Play() end)
+                end
+            end
+
+            PlayBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                if #tracks == 0 then return end
+                playing = not playing
+                if playing then
+                    if sound.SoundId == "" then LoadTrack() end
+                    pcall(function() sound:Play() end)
+                    PlayBtn.Text = "Pause"
+                else
+                    pcall(function() sound:Pause() end)
+                    PlayBtn.Text = "Play"
+                end
+            end)
+            PrevBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                if #tracks == 0 then return end
+                idx = idx - 1
+                if idx < 1 then idx = #tracks end
+                LoadTrack()
+            end)
+            NextBtn.MouseButton1Click:Connect(function()
+                PlayClick()
+                if #tracks == 0 then return end
+                idx = idx + 1
+                if idx > #tracks then idx = 1 end
+                LoadTrack()
+            end)
+
+            return RegisterInList(targetElements, Card, MCfg.Title or "Music Player", {
+                Stop = function() playing = false sound:Stop() PlayBtn.Text = "Play" end,
+                SetVolume = function(_, v) sound.Volume = math.clamp(v, 0, 1) end,
+                Instance = Card,
+            }, MCfg.Description or MCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddLiveLabel(LCfg)
+            LCfg = LCfg or {}
+            local interval = LCfg.Interval or 0.5
+            local fn = LCfg.Update or function() return "Live" end
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, 32),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.28,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 7) }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+            local lbl = Create("TextLabel", {
+                Parent = Card,
+                Position = UDim2.new(0, 10, 0, 0),
+                Size = UDim2.new(1, -20, 1, 0),
+                BackgroundTransparency = 1,
+                Text = tostring(fn()),
+                Font = Enum.Font.GothamBold,
+                TextSize = 11.5,
+                TextColor3 = Window.Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            })
+            Window:BindTheme(lbl, "TextColor3", function(t) return t.Text end)
+            task.spawn(function()
+                while Card and Card.Parent do
+                    local ok, res = pcall(fn)
+                    if ok and res ~= nil then
+                        lbl.Text = tostring(res)
+                    end
+                    task.wait(interval)
+                end
+            end)
+            return RegisterInList(targetElements, Card, LCfg.Title or "Live Label", {
+                Instance = Card,
+                SetText = function(_, t) lbl.Text = tostring(t) end,
+            }, LCfg.Description or LCfg.Tooltip, subCtx)
+        end
+
+        function HostObj:AddImage(ICfg)
+            ICfg = ICfg or {}
+            local h = ICfg.Height or 110
+            local hasCap = (ICfg.Caption and ICfg.Caption ~= "")
+            local Card = Create("Frame", {
+                Parent = targetScroll,
+                Size = UDim2.new(1, 0, 0, hasCap and (h + 24) or h),
+                BackgroundColor3 = Window.Theme.ElementBackground,
+                BackgroundTransparency = 0.25,
+                ClipsDescendants = true,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            Window:BindTheme(Card, "BackgroundColor3", function(t) return t.ElementBackground end)
+            local img = Create("ImageLabel", {
+                Parent = Card,
+                Size = UDim2.new(1, 0, 0, h),
+                BackgroundTransparency = 1,
+                Image = FormatAssetId(ICfg.Image or ICfg.Id or ""),
+                ScaleType = ICfg.ScaleType or Enum.ScaleType.Crop,
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+            if hasCap then
+                local cap = Create("TextLabel", {
+                    Parent = Card,
+                    Position = UDim2.new(0, 10, 0, h + 4),
+                    Size = UDim2.new(1, -20, 0, 16),
+                    BackgroundTransparency = 1,
+                    Text = tostring(ICfg.Caption),
+                    Font = Enum.Font.Gotham,
+                    TextSize = 10.5,
+                    TextColor3 = Window.Theme.Placeholder,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                Window:BindTheme(cap, "TextColor3", function(t) return t.Placeholder end)
+            end
+            return RegisterInList(targetElements, Card, ICfg.Title or "Image", {
+                SetImage = function(_, raw) img.Image = FormatAssetId(raw) end,
+                Instance = Card,
+            }, ICfg.Description or ICfg.Tooltip, subCtx)
         end
 
         end
