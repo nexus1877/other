@@ -2778,7 +2778,7 @@ function OxygenUi:CreateWindow(Config)
                 BorderSizePixel = 0,
             })
             Window:BindTheme(div, "BackgroundColor3", function(t) return t.Outline end)
-            return RegisterInList(targetElements, div, "", { Instance = div }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
+            return RegisterInList(targetElements, div, "", { Instance = div }, nil, subCtx)
         end
 
         function HostObj:Paragraph(ECfg)
@@ -3750,9 +3750,9 @@ function OxygenUi:CreateWindow(Config)
                 Set = function(_, newVal)
                     val = math.clamp(newVal, 0, maxV)
                     PctLbl.Text = tostring(val) .. suffix
-                    Tween(BarFill, 0.22, { Size = UDim2.new(val / math.max(maxV, 1), 0, 1, 0) }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
+                    Tween(BarFill, 0.22, { Size = UDim2.new(val / math.max(maxV, 1), 0, 1, 0) })
                 end,
-            })
+            }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
         function HostObj:Code(ECfg)
@@ -3836,7 +3836,7 @@ function OxygenUi:CreateWindow(Config)
             return RegisterInList(targetElements, Card, ECfg.Title or "Code", { Instance = Card }, ECfg and (ECfg.Description or ECfg.Tooltip), subCtx)
         end
 
-        function HostObj:AddInfoPlayer()
+        function HostObj:AddInfoPlayer(ECfg)
             local Card = Create("Frame", {
                 Parent = targetScroll,
                 Size = UDim2.new(1, 0, 0, 126),
@@ -4821,8 +4821,8 @@ function OxygenUi:CreateWindow(Config)
                 Title = PCfg.RefreshTitle or "Refresh Players",
                 Desc = "Update the player list from the server",
                 Callback = function()
-                    if dd and dd.SetOptions then
-                        dd:SetOptions(GetPlayerNames())
+                    if dd and dd.Refresh then
+                        dd:Refresh(GetPlayerNames())
                     end
                 end,
             })
@@ -4844,9 +4844,7 @@ function OxygenUi:CreateWindow(Config)
             end)
             return HostObj:Paragraph({
                 Title = PCfg.Title or "Place Info",
-                Desc = string.format("Name: %s
-Place ID: %s
-Creator: %s", placeName, tostring(game.PlaceId), creatorName),
+                Desc = string.format("Name: %s\nPlace ID: %s\nCreator: %s", placeName, tostring(game.PlaceId), creatorName),
                 Description = PCfg.Description or PCfg.Tooltip,
             })
         end
@@ -4858,8 +4856,7 @@ Creator: %s", placeName, tostring(game.PlaceId), creatorName),
             local jobId = tostring(game.JobId ~= "" and game.JobId or "Studio-Session")
             local p = HostObj:Paragraph({
                 Title = SCfg.Title or "Server Info",
-                Desc = string.format("Players: %d / %d
-Job ID: %s", pCount, maxP, jobId),
+                Desc = string.format("Players: %d / %d\nJob ID: %s", pCount, maxP, jobId),
                 Description = SCfg.Description or SCfg.Tooltip,
             })
             HostObj:Button({
